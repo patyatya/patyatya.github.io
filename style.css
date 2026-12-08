@@ -504,8 +504,8 @@ footer.site {
   --line: #2d2f37;
   --teal: #46b3a5;
   --teal-soft: #16302c;
-  --plum: #a9c7e8;   /* night accent: calm steel blue instead of purple */
-  --plum-soft: #1e2833;
+  --plum: #d9c3a0;   /* night accent: warm beige (sand) instead of purple */
+  --plum-soft: #2a251e;
   --gold: #f0b73a;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 }
@@ -513,16 +513,16 @@ footer.site {
 [data-theme="dark"] aside .card h3,
 [data-theme="dark"] .place { background: #25262d; }
 [data-theme="dark"] .nav a:hover { background: #24252c; }
-/* Accent surfaces at night: calm steel blue, no purple, no bright gradients */
-[data-theme="dark"] .nav a.active { background: #1e2833; color: #c6dcf2; box-shadow: inset 3px 0 0 #6f9cc9; }
-[data-theme="dark"] .btn:not(.teal):not(.ghost) { background: #233142; color: #d3e3f4; border: 1px solid #33475b; }
+/* Accent surfaces at night: warm beige, no purple, no bright gradients */
+[data-theme="dark"] .nav a.active { background: #2a251e; color: #ead9bc; box-shadow: inset 3px 0 0 #b89a6c; }
+[data-theme="dark"] .btn:not(.teal):not(.ghost) { background: #352d22; color: #ecdcc0; border: 1px solid #4d4130; }
 [data-theme="dark"] .btn.teal { background: #1d3c38; color: #bfeae3; border: 1px solid #2c5751; }
 [data-theme="dark"] .banner { background: linear-gradient(120deg, #15302d, #1c4440); color: #d9efeb; }
 [data-theme="dark"] .contest-card,
-[data-theme="dark"] .contest-mini { background: linear-gradient(130deg, #1c2530, #1f2a30); color: #e7e3da !important; border: 1px solid #2c3846; }
-[data-theme="dark"] .contest-mini b, [data-theme="dark"] .contest-card h2 { color: #c6dcf2; }
-[data-theme="dark"] .genre { background: #1f2833; color: #b3cde8; }
-[data-theme="dark"] .score b, [data-theme="dark"] .stat b { color: #b3cde8; }
+[data-theme="dark"] .contest-mini { background: linear-gradient(130deg, #2a241c, #1f2a28); color: #e7e3da !important; border: 1px solid #3d3428; }
+[data-theme="dark"] .contest-mini b, [data-theme="dark"] .contest-card h2 { color: #ead9bc; }
+[data-theme="dark"] .genre { background: #2a251e; color: #dcc6a2; }
+[data-theme="dark"] .score b, [data-theme="dark"] .stat b { color: #dcc6a2; }
 [data-theme="dark"] .badge { background: #3a3116; color: #f0d27a; box-shadow: none; }
 [data-theme="dark"] .wallet-big { background: #2d2614; color: #f0d27a; }
 [data-theme="dark"] .place.top1, [data-theme="dark"] .place.top2, [data-theme="dark"] .place.top3 { filter: brightness(0.75); }
@@ -544,12 +544,12 @@ footer.site {
 [data-theme="dark"] .ads { background: #221d12; border-color: #43391c; }
 [data-theme="dark"] .ads h4, [data-theme="dark"] .purse { color: #f0c45a; }
 [data-theme="dark"] .ad { background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
-[data-theme="dark"] .linkbtn.danger, [data-theme="dark"] .msg { color: #b8a690; }
+[data-theme="dark"] .linkbtn.danger, [data-theme="dark"] .msg { color: #a39b90; }
 [data-theme="dark"] .msg.ok, [data-theme="dark"] .ledger-row .plus { color: #6fd39b; }
-[data-theme="dark"] .ledger-row .minus { color: #b8a690; }
+[data-theme="dark"] .ledger-row .minus { color: #a39b90; }
 [data-theme="dark"] img.avatar { background: #24252c; }
-[data-theme="dark"] .contest-card .btn { background: #c6dcf2 !important; color: #1b2430 !important; border: none; }
-[data-theme="dark"] .intro .big-btn { background: linear-gradient(135deg, #24344a, #1e2833 50%, #1d3c38); color: #e7e3da; }
+[data-theme="dark"] .contest-card .btn { background: #ead9bc !important; color: #2a241c !important; border: none; }
+[data-theme="dark"] .intro .big-btn { background: linear-gradient(135deg, #3a3124, #2a251e 50%, #1d3c38); color: #e7e3da; }
 [data-theme="dark"] .intro { background: radial-gradient(circle at 50% 30%, #23242b, var(--paper) 60%, #0a0a0c); }
 [data-theme="dark"] .intro .rope { background: #5a5546; }
 [data-theme="dark"] .intro .big-btn { border-color: #2a2b31; }
