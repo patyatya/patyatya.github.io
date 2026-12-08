@@ -255,6 +255,8 @@ const HE = {
   'Forbidden characters: links, < >, quotes, @ # $ [ ] & ^': 'תווים אסורים: קישורים, < >, מירכאות, @ # $ [ ] & ^',
   'To publish your version, please sign in or sign up. Your lines are saved and will wait for you here.':
     'כדי לפרסם את הגרסה שלכם, היכנסו או הירשמו. השורות שלכם נשמרו ויחכו לכם כאן.',
+  '✍ Write a poem': '✍ לכתוב שיר', '🎲 Other rhymes': '🎲 חרוזים אחרים', 'No rhymes yet.': 'עדיין אין חרוזים.',
+  'Open the publishing form in a new tab, with this quatrain': 'פתיחת טופס הפרסום בכרטיסייה חדשה, עם הבית הזה',
   'Your version is added! +5 🪶': 'הגרסה שלכם נוספה! +5 🪶', 'Add': 'הוספה',
   'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th': 'החלפת חרוזים: 1 ↔ 3, 2 ↔ 4', '⇅ Swap': '⇅ החלפה', 'Close': 'סגירה',
   'Two pairs of rhymes, one word each (up to 12 letters). Example: палка, жалко · лодка, селедка.':

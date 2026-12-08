@@ -264,6 +264,8 @@ const RU = {
   'Forbidden characters: links, < >, quotes, @ # $ [ ] & ^': 'Недопустимые символы: ссылки, < >, кавычки, @ # $ [ ] & ^',
   'To publish your version, please sign in or sign up. Your lines are saved and will wait for you here.':
     'Чтобы опубликовать вашу версию, войдите или зарегистрируйтесь. Строки сохранены и дождутся вас здесь.',
+  '✍ Write a poem': '✍ Написать стих', '🎲 Other rhymes': '🎲 Другие рифмы', 'No rhymes yet.': 'Рифм пока нет.',
+  'Open the publishing form in a new tab, with this quatrain': 'Открыть форму публикации в новой вкладке, с этим четверостишием',
   'Your version is added! +5 🪶': 'Ваша версия добавлена! +5 🪶', 'Add': 'Добавить',
   'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th': 'Поменять рифмы: 1-я ↔ 3-я, 2-я ↔ 4-я', '⇅ Swap': '⇅ Обратить', 'Close': 'Закрыть',
   'Two pairs of rhymes, one word each (up to 12 letters). Example: палка, жалко · лодка, селедка.':

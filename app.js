@@ -135,7 +135,7 @@ async function route() {
       (key === 'works' && (page === 'works' || page === 'work')) ||
       (key === 'contests' && page === 'contests') ||
       (key === 'reviews' && page === 'reviews') ||
-      (key === 'burime' && page === 'burime') ||
+      (key === 'burime' && (page === 'burime' || page === 'play')) ||
       (key === 'about' && page === 'about'));
   });
   try {
@@ -145,6 +145,7 @@ async function route() {
     else if (page === 'contests') await contestsPage(params);
     else if (page === 'reviews') await reviewsPage();
     else if (page === 'burime') await burimePage();
+    else if (page === 'play') await playPage(id);
     else if (page === 'wallet') await walletPage();
     else if (page === 'collection' && id) await collectionPage(Number(id));
     else if (page === 'collection-new') await collectionEditPage(null);
@@ -383,7 +384,6 @@ async function workPage(id) {
   drawAvg(st ? st.avg_score : 0, st ? st.n_ratings : 0);
   rateBox.append(h('b', {}, 'Readers: '), avgBox);
   if (!me) rateBox.append(h('span', { class: 'rank' }, h('a', { href: '#/login' }, 'Sign in'), ' to rate this work'));
-  else if (mine) rateBox.append(h('span', { class: 'rank' }, 'You cannot rate your own work'));
   else {
     const { data: myRate } = await db.from('ratings').select('score').eq('work_id', id).eq('user_id', me.id).maybeSingle();
     const stars = h('span', { class: 'stars' });
@@ -680,10 +680,14 @@ async function writePage(editId) {
     if (!data || data.user_id !== me.id) { show(h('p', { class: 'empty' }, 'You can edit only your own works.')); return; }
     work = data;
   }
-  const title = h('input', { maxLength: 150, required: true, value: work ? work.title : '' });
+  // a quatrain sent here by "📖 Publish" in the bouts-rimés game
+  const pre = work ? null : JSON.parse(localStorage.getItem(WORK_PREFILL) || 'null');
+  if (pre) localStorage.removeItem(WORK_PREFILL);
+  const src = work || pre;
+  const title = h('input', { maxLength: 150, required: true, value: src ? src.title : '' });
   const genre = h('select', {}, ...Object.entries(GENRES).map(([k, v]) => h('option', { value: k }, v)));
-  genre.value = work ? work.genre : 'poetry';
-  const content = h('textarea', { class: 'big', maxLength: 100000, required: true, value: work ? work.content : '' });
+  genre.value = src ? src.genre : 'poetry';
+  const content = h('textarea', { class: 'big', maxLength: 100000, required: true, value: src ? src.content : '' });
   const topic = h('select', {}, h('option', { value: '' }, '(no topic)'),
     ...Object.entries(TOPICS).map(([k, v]) => h('option', { value: k }, v)));
   topic.value = work && work.topic ? work.topic : '';
@@ -876,10 +880,10 @@ function burimeText(b) {
 }
 
 // A random rhyme set, in the interface language when there is one
-async function randomRhymes() {
+async function randomRhymes(lang = LANG) {
   const { data } = await db.from('burime_rhymes').select('*');
   if (!data || !data.length) return null;
-  const mine = data.filter((s) => burimeLang([s.p1a, s.p1b, s.p2a, s.p2b]) === LANG);
+  const mine = data.filter((s) => burimeLang([s.p1a, s.p1b, s.p2a, s.p2b]) === lang);
   const pool = mine.length ? mine : data;
   const s = pool[Math.floor(Math.random() * pool.length)];
   return [s.p1a, s.p2a, s.p1b, s.p2b];
@@ -1082,27 +1086,13 @@ function burimeForm(rhymes, onDone, draftLines) {
   depthSel.value = String(depth);
   paint();
   const msg = h('p', { class: 'msg' });
-  // "📖 Publish": the finished quatrain becomes a normal work (genre: poetry) on the author's page
-  const workTitle = h('input', { maxLength: 120, value: t('Bouts-rimés: {w}', { w: rhymes.join(', ') }) });
-  const publishRow = h('div', { class: 'burime-row publish-row', hidden: true },
-    workTitle,
-    h('button', {
-      class: 'btn teal small', type: 'button',
-      onclick: async (ev) => {
-        const lines = inputs.map((x) => x.value.replace(/\s+/g, ' ').trim());
-        if (lines.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four lines.'); return; }
-        if (!me) { setMsg(msg, 'Sign in to publish.'); return; }
-        const title = workTitle.value.trim();
-        if (!title) { setMsg(msg, 'Write a title.'); return; }
-        ev.target.disabled = true;
-        const content = lines.map((x, i) => x + ' ' + r[i]).join('\n');
-        const { data, error: e } = await db.from('works').insert({ title, genre: 'poetry', content }).select('id').single();
-        ev.target.disabled = false;
-        if (e) { setMsg(msg, e.message); return; }
-        drawAccount(); loadSidebars();
-        location.hash = '#/work/' + data.id;
-      },
-    }, 'Publish'));
+  // "Add" and "📖 Publish" do not close the form: each button just becomes inactive, so the other one can still be used.
+  let added = false;
+  const finished = () => {
+    const lines = inputs.map((x) => x.value.replace(/\s+/g, ' ').trim());
+    if (lines.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four lines.'); return null; }
+    return lines;
+  };
   const box = h('div', { class: 'burime-form' },
     h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
     h('p', { class: 'rank meter-help' },
@@ -1115,9 +1105,10 @@ function burimeForm(rhymes, onDone, draftLines) {
     h('div', { class: 'chips' },
       h('button', {
         class: 'btn teal small', type: 'button',
-        onclick: async () => {
-          const lines = inputs.map((x) => x.value.replace(/\s+/g, ' ').trim());
-          if (lines.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four lines.'); return; }
+        onclick: async (ev) => {
+          const addBtn = ev.currentTarget;
+          const lines = finished();
+          if (!lines) return;
           if (lines.some((x) => BURIME_BAD.test(x))) { setMsg(msg, 'Forbidden characters: links, < >, quotes, @ # $ [ ] & ^'); return; }
           if (!me) {
             localStorage.setItem(BURIME_DRAFT, JSON.stringify({ t: lines, r }));
@@ -1127,19 +1118,29 @@ function burimeForm(rhymes, onDone, draftLines) {
             return;
           }
           const row = { t1: lines[0], t2: lines[1], t3: lines[2], t4: lines[3], r1: r[0], r2: r[1], r3: r[2], r4: r[3] };
+          addBtn.disabled = true;
           const { error: e } = await db.from('burimes').insert(row);
-          if (e) { setMsg(msg, e.message); return; }
+          if (e) { addBtn.disabled = false; setMsg(msg, e.message); return; }
+          added = true;
           localStorage.removeItem(BURIME_DRAFT);
           drawAccount();
-          onDone('Your version is added! +5 🪶');
+          setMsg(msg, 'Your version is added! +5 🪶', true);
         },
       }, 'Add'),
-      h('button', { class: 'btn small', type: 'button', title: 'Publish this quatrain as a work on your page',
-        onclick: () => { publishRow.hidden = !publishRow.hidden; if (!publishRow.hidden) { workTitle.focus(); workTitle.select(); } } }, '📖 Publish'),
+      // opens the normal publishing form in a new tab, already filled in
+      h('button', { class: 'btn small', type: 'button', title: 'Open the publishing form in a new tab, with this quatrain',
+        onclick: (ev) => {
+          const lines = finished();
+          if (!lines) return;
+          localStorage.setItem(WORK_PREFILL, JSON.stringify({
+            title: t('Bouts-rimés: {w}', { w: r.join(', ') }), genre: 'poetry',
+            content: lines.map((x, i) => x + ' ' + r[i]).join('\n') }));
+          window.open(location.pathname + location.search + '#/write', '_blank');
+          ev.currentTarget.disabled = true;
+        } }, '📖 Publish'),
       h('button', { class: 'btn ghost small', type: 'button', title: 'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th',
         onclick: () => { r = [r[2], r[3], r[0], r[1]]; paint(); } }, '⇅ Swap'),
-      h('button', { class: 'linkbtn', type: 'button', onclick: () => onDone(null) }, 'Close')),
-    publishRow,
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => onDone(added ? 'Your version is added! +5 🪶' : null) }, 'Close')),
     msg);
   return box;
 }
@@ -1203,6 +1204,27 @@ async function burimeCard(box, flash) {
   // A saved draft (written before signing in) opens again.
   const draft = JSON.parse(localStorage.getItem(BURIME_DRAFT) || 'null');
   if (me && draft) open(burimeForm(draft.r, done, draft.t));
+}
+
+// The game alone, in the language chosen under "✍ Write a poem"
+const WORK_PREFILL = 'work-prefill';
+async function playPage(lang) {
+  if (!['ru', 'en', 'he'].includes(lang)) lang = LANG;
+  const slot = h('div', {});
+  const start = async (draft) => {
+    const r = draft ? draft.r : await randomRhymes(lang);
+    if (!r) { slot.replaceChildren(h('p', { class: 'empty' }, 'No rhymes yet.')); return; }
+    slot.replaceChildren(burimeForm(r, (text) => { location.hash = text ? '#/burime' : '#/'; }, draft ? draft.t : undefined));
+    const i = slot.querySelector('input'); if (i) i.focus();
+  };
+  show(h('h2', {}, '✍ Write a poem'),
+    h('div', { class: 'chips' },
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => start(null) }, '🎲 Other rhymes'),
+      h('a', { href: '#/burime', class: 'rank' }, 'See the whole feed →')),
+    slot);
+  // a draft written before signing in opens again
+  const draft = JSON.parse(localStorage.getItem(BURIME_DRAFT) || 'null');
+  await start(me && draft && burimeLang(draft.r) === lang ? draft : null);
 }
 
 // The feed: all bouts-rimés, best rating first
@@ -1665,3 +1687,18 @@ db.auth.onAuthStateChange((event, session) => {
 });
 loadSidebars();
 loadBanner();
+drawCreate();
+
+// "✍ Write a poem" left of the banner: a menu of three languages, each opens the game
+function drawCreate() {
+  const menu = h('div', { class: 'create-menu', hidden: true },
+    ...[['ru', 'Русский'], ['en', 'English'], ['he', 'עברית']].map(([l, name]) => {
+      const b = h('button', { type: 'button', onclick: () => { menu.hidden = true; location.hash = '#/play/' + l; } });
+      b.textContent = name;   // language names are not translated
+      return b;
+    }));
+  const btn = h('button', { class: 'create-btn', type: 'button', onclick: () => { menu.hidden = !menu.hidden; } },
+    h('small', {}, 'Bouts-rimés'), h('b', {}, '✍ Write a poem'));
+  $('create').replaceChildren(btn, menu);
+  document.addEventListener('click', (ev) => { if (!$('create').contains(ev.target)) menu.hidden = true; });
+}
