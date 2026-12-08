@@ -262,6 +262,72 @@ textarea.big { min-height: 320px; font-family: var(--serif); font-size: 1.05rem;
 .faq h4 { margin: 18px 0 4px; font-family: var(--serif); font-size: 1.1rem; }
 .faq p { margin: 0; }
 
+/* ---------- Topics, contest and review badges ---------- */
+.genre.topic { background: var(--teal-soft); color: #1f6b62; }
+.genre.contest { background: #fdf1d6; color: #9a6a00; }
+.genre.asks { background: #fde8e8; color: #a33b3b; }
+a.genre:hover { text-decoration: none; filter: brightness(0.96); }
+.check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; color: var(--ink) !important; cursor: pointer; }
+.check input { margin-top: 4px; flex: none; }
+.check .num { min-width: 22px; color: var(--plum); }
+.checklist { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #fbf6ea; border-radius: 12px; max-height: 340px; overflow-y: auto; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.badge {
+  padding: 5px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 600;
+  background: linear-gradient(135deg, #ffe7a3, #f3c34d); color: #6b4a00;
+  box-shadow: 0 2px 8px rgba(180, 130, 0, 0.2);
+}
+.badge:hover { text-decoration: none; filter: brightness(1.03); }
+
+/* ---------- Contests ---------- */
+.contest-card {
+  padding: 22px 26px; border-radius: var(--radius); color: #fff;
+  background: linear-gradient(130deg, #5a2f78, var(--plum) 45%, #2f9488);
+  box-shadow: var(--shadow); margin-bottom: 8px;
+}
+.contest-card small { opacity: 0.85; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; }
+.contest-card h2 { margin: 6px 0; font-size: 2rem; }
+.contest-card p { margin: 0 0 14px; opacity: 0.95; }
+.contest-card .btn { background: #fff; color: var(--plum); }
+.entry { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.entry .title { font-family: var(--serif); font-size: 1.1rem; font-weight: 700; color: var(--ink); }
+.place {
+  width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--serif); font-weight: 700; background: #f1e9d8; color: var(--muted);
+}
+.place.top1 { background: linear-gradient(135deg, #ffe7a3, #f0b92c); color: #6b4a00; }
+.place.top2 { background: linear-gradient(135deg, #f0f0f0, #c9ccd1); color: #4a4e55; }
+.place.top3 { background: linear-gradient(135deg, #f6d3b5, #d08b52); color: #5e3412; }
+.side-list.plain { padding-left: 0; }
+.contest-mini {
+  display: block; color: #fff !important; text-align: center;
+  background: linear-gradient(130deg, #5a2f78, var(--plum) 50%, #2f9488);
+}
+.contest-mini:hover { text-decoration: none; transform: translateY(-2px); }
+.contest-mini small { display: block; opacity: 0.85; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.contest-mini b { display: block; font-family: var(--serif); font-size: 1.25rem; margin: 6px 0; }
+.contest-mini span { font-size: 0.88rem; opacity: 0.9; }
+
+/* ---------- Collections (book covers) ---------- */
+.shelf { display: flex; flex-wrap: wrap; gap: 18px; }
+.book { width: 120px; display: flex; flex-direction: column; gap: 4px; }
+.book-name { font-size: 0.9rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.cover {
+  width: 120px; height: 168px; border-radius: 4px 12px 12px 4px; padding: 14px 12px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  color: #fff; box-shadow: inset 6px 0 0 rgba(0, 0, 0, 0.18), 0 8px 18px rgba(40, 30, 10, 0.25);
+  transition: transform 0.2s;
+}
+a.cover:hover { transform: translateY(-4px) rotate(-1deg); text-decoration: none; }
+.cover-title { font-family: var(--serif); font-weight: 700; font-size: 0.98rem; line-height: 1.2; overflow-wrap: anywhere; }
+.cover-author { font-size: 0.75rem; opacity: 0.85; }
+.cover.big { width: 170px; height: 240px; padding: 20px 16px; }
+.cover.big .cover-title { font-size: 1.3rem; }
+.collection-head { display: grid; grid-template-columns: 170px 1fr; gap: 26px; align-items: start; margin-top: 10px; }
+.toc { padding-left: 22px; font-family: var(--serif); font-size: 1.08rem; }
+.toc li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+@media (max-width: 600px) { .collection-head { grid-template-columns: 1fr; } }
+
 footer.site {
   max-width: 1260px;
   margin: 0 auto;

@@ -37,6 +37,8 @@
       <ul class="nav" id="nav">
         <li><a href="#/" data-nav="authors">Ratings</a></li>
         <li><a href="#/works" data-nav="works">Publications</a></li>
+        <li><a href="#/contests" data-nav="contests">Contests</a></li>
+        <li><a href="#/reviews" data-nav="reviews">Reviews wanted</a></li>
         <li><a href="#/about" data-nav="about">FAQ &amp; About</a></li>
       </ul>
       <a class="btn write-btn" href="#/write">+ Publish a work</a>
@@ -49,6 +51,15 @@
     <main id="view" class="card">Loading...</main>
 
     <aside class="right">
+      <a class="card contest-mini" href="#/contests">
+        <small>&#127942; Contest of the month</small>
+        <b id="side-contest">&nbsp;</b>
+        <span>Take part &rarr;</span>
+      </a>
+      <div class="card">
+        <h3>Reviews wanted</h3>
+        <ul class="side-list" id="side-asks"><li class="sub">Loading...</li></ul>
+      </div>
       <div class="card">
         <h3>New authors</h3>
         <ul class="side-list" id="side-authors"><li class="sub">Loading...</li></ul>
@@ -56,6 +67,10 @@
       <div class="card">
         <h3>Most read</h3>
         <ul class="side-list" id="side-read"><li class="sub">Loading...</li></ul>
+      </div>
+      <div class="card">
+        <h3>New collections</h3>
+        <ul class="side-list" id="side-cols"><li class="sub">Loading...</li></ul>
       </div>
     </aside>
   </div>

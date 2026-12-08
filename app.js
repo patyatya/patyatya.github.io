@@ -8,7 +8,21 @@ const SUPABASE_KEY = 'sb_publishable_fNV3sWNhvX86r2RxiLUhVQ_ax1tFuK7';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const GENRES = { poetry: 'Poetry', prose: 'Prose', essay: 'Essay', humor: 'Humor', other: 'Other' };
+const TOPICS = {
+  love: 'Love', nature: 'Nature', city: 'City', life: 'Life', philosophy: 'Philosophy',
+  faith: 'Faith', war: 'War', fantasy: 'Fantasy', childhood: 'Childhood', humor: 'Humor',
+};
 const PAGE_SIZE = 10;
+
+// First day of the current month in Moscow time, as 'YYYY-MM-01' (contests change at Moscow midnight)
+function currentMonth() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+  const get = (t) => parts.find((p) => p.type === t).value;
+  return `${get('year')}-${get('month')}-01`;
+}
+function fmtMonth(d) {
+  return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}
 
 let me = null;         // signed-in user (auth) or null
 let myProfile = null;  // row from "profiles" for the signed-in user
@@ -101,11 +115,18 @@ async function route() {
     a.classList.toggle('active',
       (key === 'authors' && (!page || page === 'author')) ||
       (key === 'works' && (page === 'works' || page === 'work')) ||
+      (key === 'contests' && page === 'contests') ||
+      (key === 'reviews' && page === 'reviews') ||
       (key === 'about' && page === 'about'));
   });
   try {
     if (!page) await authorsPage();
     else if (page === 'works') await worksPage(params);
+    else if (page === 'contests') await contestsPage(params);
+    else if (page === 'reviews') await reviewsPage();
+    else if (page === 'collection' && id) await collectionPage(Number(id));
+    else if (page === 'collection-new') await collectionEditPage(null);
+    else if (page === 'collection-edit' && id) await collectionEditPage(Number(id));
     else if (page === 'work' && id) await workPage(Number(id));
     else if (page === 'author' && id) await authorPage(id);
     else if (page === 'write') await writePage(null);
@@ -205,8 +226,21 @@ const worksState = { sort: 'newest', q: '', page: 1 };
 
 async function worksPage(params) {
   const genre = params.get('genre') || '';
+  const topic = params.get('topic') || '';
+  const link = (g, t) => {
+    const qs = new URLSearchParams();
+    if (g) qs.set('genre', g);
+    if (t) qs.set('topic', t);
+    const s = qs.toString();
+    return '#/works' + (s ? '?' + s : '');
+  };
   const list = h('div', {}, h('p', { class: 'empty' }, 'Loading...'));
   const search = h('input', { placeholder: 'Search by title', value: worksState.q });
+  const topicSel = h('select', {},
+    h('option', { value: '' }, 'All topics'),
+    ...Object.entries(TOPICS).map(([k, v]) => h('option', { value: k }, 'About ' + v.toLowerCase())));
+  topicSel.value = topic;
+  topicSel.onchange = () => { worksState.page = 1; location.hash = link(genre, topicSel.value); };
   const sort = h('select', {},
     h('option', { value: 'newest' }, 'Newest'),
     h('option', { value: 'rating' }, 'Top rated'),
@@ -225,15 +259,16 @@ async function worksPage(params) {
       h('a', { href: '#/' }, 'Authors'),
       h('a', { class: 'active', href: '#/works' }, 'Publications')),
     h('div', { class: 'tabs' },
-      h('a', { class: genre ? '' : 'active', href: '#/works' }, 'All genres'),
-      ...Object.entries(GENRES).map(([k, v]) => h('a', { class: genre === k ? 'active' : '', href: '#/works?genre=' + k }, v))),
-    h('div', { class: 'toolbar' }, search, h('span', { class: 'rank' }, 'Sort:'), sort),
+      h('a', { class: genre ? '' : 'active', href: link('', topic) }, 'All genres'),
+      ...Object.entries(GENRES).map(([k, v]) => h('a', { class: genre === k ? 'active' : '', href: link(k, topic) }, v))),
+    h('div', { class: 'toolbar' }, search, topicSel, h('span', { class: 'rank' }, 'Sort:'), sort),
     list);
 
   async function loadList() {
     const from = (worksState.page - 1) * PAGE_SIZE;
     let q = db.from('work_stats').select('*', { count: 'exact' });
     if (genre) q = q.eq('genre', genre);
+    if (topic) q = q.eq('topic', topic);
     const term = cleanSearch(worksState.q);
     if (term) q = q.ilike('title', '%' + term + '%');
     if (worksState.sort === 'newest') q = q.order('created_at', { ascending: false });
@@ -259,6 +294,9 @@ function workRow(w) {
     h('div', { class: 'chips' },
       h('a', { href: '#/author/' + w.user_id }, w.author),
       h('span', { class: 'genre' }, GENRES[w.genre] || w.genre),
+      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, 'about ' + (TOPICS[w.topic] || w.topic).toLowerCase()) : null,
+      w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, '🏆 Contest entry') : null,
+      w.wants_reviews ? h('a', { class: 'genre asks', href: '#/reviews' }, '✍ Asks for reviews') : null,
       h('span', {}, fmtDate(w.created_at))),
     h('p', { class: 'excerpt' }, w.excerpt),
     h('div', { class: 'chips' },
@@ -275,7 +313,7 @@ async function workPage(id) {
     await db.rpc('add_view', { wid: id });
   }
   const [{ data: w, error }, { data: st }] = await Promise.all([
-    db.from('works').select('id, user_id, title, genre, content, views, created_at, profiles!works_user_id_fkey(name)').eq('id', id).maybeSingle(),
+    db.from('works').select('id, user_id, title, genre, topic, wants_reviews, contest_month, content, views, created_at, profiles!works_user_id_fkey(name)').eq('id', id).maybeSingle(),
     db.from('work_stats').select('avg_score, n_ratings').eq('id', id).maybeSingle(),
   ]);
   if (error) { show(errorBox(error)); return; }
@@ -318,8 +356,19 @@ async function workPage(id) {
   }
 
   // Owner tools
+  const asksBtn = h('button', {
+    class: 'linkbtn',
+    onclick: async () => {
+      const { error: e } = await db.from('works').update({ wants_reviews: !w.wants_reviews }).eq('id', id);
+      if (e) { alert(e.message); return; }
+      w.wants_reviews = !w.wants_reviews;
+      asksBtn.textContent = w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews';
+      loadSidebars();
+    },
+  }, w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews');
   const tools = mine ? h('div', { class: 'chips' },
     h('a', { href: '#/edit/' + id }, '✎ Edit'),
+    asksBtn,
     h('button', {
       class: 'linkbtn danger',
       onclick: async () => {
@@ -380,6 +429,9 @@ async function workPage(id) {
     h('div', { class: 'chips' },
       h('a', { href: '#/author/' + w.user_id }, h('b', {}, authorName)),
       h('span', { class: 'genre' }, GENRES[w.genre] || w.genre),
+      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, 'about ' + (TOPICS[w.topic] || w.topic).toLowerCase()) : null,
+      w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, '🏆 Contest entry, ' + fmtMonth(w.contest_month)) : null,
+      w.wants_reviews && !mine ? h('span', { class: 'genre asks' }, '✍ The author asks for reviews') : null,
       h('span', {}, fmtDate(w.created_at)),
       h('span', {}, '👁 ' + plural(w.views, 'read'))),
     tools,
@@ -397,8 +449,18 @@ async function authorPage(id) {
   if (error) { show(errorBox(error)); return; }
   if (!a) { show(h('p', { class: 'empty' }, 'Author not found.')); return; }
   const { count: above } = await db.from('author_stats').select('id', { count: 'exact', head: true }).gt('fame', a.fame);
-  const { data: works } = await db.from('work_stats').select('*').eq('user_id', id).order('created_at', { ascending: false });
+  const [{ data: works }, { data: wins }, { data: cols }] = await Promise.all([
+    db.from('work_stats').select('*').eq('user_id', id).order('created_at', { ascending: false }),
+    db.from('contest_winners').select('*').eq('user_id', id).order('month', { ascending: false }),
+    db.from('collections').select('id, title, description, created_at, collection_items(count)').eq('user_id', id).order('created_at', { ascending: false }),
+  ]);
   const mine = me && me.id === id;
+  const badges = wins && wins.length ? h('div', { class: 'badges' }, ...wins.map((b) =>
+    h('a', { class: 'badge', href: '#/contests?month=' + b.month, title: 'Winner' },
+      '🏆 ' + (b.kind === 'reviews' ? 'Review champion' : 'Contest winner') + ', ' + fmtMonth(b.month)))) : null;
+  const colBox = cols && cols.length
+    ? h('div', { class: 'shelf' }, ...cols.map(collectionCover))
+    : h('p', { class: 'rank' }, mine ? 'No collections yet. Gather your works into a small book.' : 'No collections yet.');
   const meta = [a.birth_year ? 'born ' + a.birth_year : null, a.city, 'member since ' + fmtDate(a.created_at)].filter(Boolean).join(' · ');
 
   show(
@@ -414,8 +476,12 @@ async function authorPage(id) {
           h('div', { class: 'stat' }, h('b', {}, a.n_works), h('span', {}, 'works'))),
         mine ? h('div', { class: 'chips' },
           h('a', { class: 'btn small', href: '#/profile' }, 'Edit my profile'),
-          h('a', { class: 'btn small teal', href: '#/write' }, '+ New work')) : null)),
+          h('a', { class: 'btn small teal', href: '#/write' }, '+ New work'),
+          h('a', { class: 'btn small ghost', href: '#/collection-new' }, '+ New collection')) : null)),
+    badges,
     a.bio ? h('p', { style: 'white-space:pre-wrap' }, a.bio) : (mine ? h('p', { class: 'rank' }, 'Tell readers about yourself: click “Edit my profile”.') : null),
+    h('h3', {}, 'Collections'),
+    colBox,
     h('h3', {}, 'Works'),
     works && works.length ? h('div', {}, ...works.map(workRow)) : h('p', { class: 'rank' }, 'No works yet.'));
 }
@@ -433,6 +499,31 @@ async function writePage(editId) {
   const genre = h('select', {}, ...Object.entries(GENRES).map(([k, v]) => h('option', { value: k }, v)));
   genre.value = work ? work.genre : 'poetry';
   const content = h('textarea', { class: 'big', maxLength: 100000, required: true, value: work ? work.content : '' });
+  const topic = h('select', {}, h('option', { value: '' }, '(no topic)'),
+    ...Object.entries(TOPICS).map(([k, v]) => h('option', { value: k }, v)));
+  topic.value = work && work.topic ? work.topic : '';
+  const asks = h('input', { type: 'checkbox', checked: work ? work.wants_reviews : false });
+  asks.style.width = 'auto';
+
+  // Contest of the month: only for new works, one entry per author per month
+  let contestBox = null;
+  const enter = h('input', { type: 'checkbox' });
+  enter.style.width = 'auto';
+  if (!work) {
+    const month = currentMonth();
+    const [{ data: theme }, { count: entered }] = await Promise.all([
+      db.from('contest_themes').select('title, description').eq('month', month).maybeSingle(),
+      db.from('works').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('contest_month', month),
+    ]);
+    if (theme) {
+      contestBox = entered
+        ? h('p', { class: 'rank' }, '🏆 You already entered the contest “' + theme.title + '” this month.')
+        : h('label', { class: 'check' }, enter,
+            h('span', {}, h('b', {}, '🏆 Submit to the contest of the month: “' + theme.title + '”'),
+              h('br'), theme.description, ' One entry per author per month.'));
+    }
+  }
+
   const msg = h('p', { class: 'msg' });
   const btn = h('button', { class: 'btn', type: 'submit' }, work ? 'Save changes' : 'Publish');
 
@@ -443,7 +534,11 @@ async function writePage(editId) {
       onsubmit: async (e) => {
         e.preventDefault();
         btn.disabled = true;
-        const row = { title: title.value.trim(), genre: genre.value, content: content.value.replace(/\s+$/, '') };
+        const row = {
+          title: title.value.trim(), genre: genre.value, content: content.value.replace(/\s+$/, ''),
+          topic: topic.value || null, wants_reviews: asks.checked,
+        };
+        if (!work && enter.checked) row.contest_month = currentMonth();  // the server sets the exact month
         const res = work
           ? await db.from('works').update(row).eq('id', work.id).select('id').single()
           : await db.from('works').insert(row).select('id').single();
@@ -455,7 +550,211 @@ async function writePage(editId) {
     },
       h('label', {}, 'Title', title),
       h('label', {}, 'Genre', genre),
+      h('label', {}, 'Topic: what is it about?', topic),
       h('label', {}, 'Text', content),
+      contestBox,
+      h('label', { class: 'check' }, asks, h('span', {}, '✍ Ask for reviews: show this work in “Reviews wanted” so readers comment on it')),
+      h('div', {}, btn),
+      msg));
+}
+
+// ---------- page: contests ----------
+async function contestsPage(params) {
+  const now = currentMonth();
+  const month = params.get('month') || now;
+  const isNow = month === now;
+  const [{ data: theme }, { data: entries, error }, { data: reviewers }, { data: winners }, { data: themes }] = await Promise.all([
+    db.from('contest_themes').select('*').eq('month', month).maybeSingle(),
+    db.from('contest_entries').select('*').eq('contest_month', month).order('place', { ascending: true }).limit(50),
+    db.from('review_stats').select('*').eq('month', month).order('place', { ascending: true }).limit(10),
+    db.from('contest_winners').select('*').order('month', { ascending: false }).limit(60),
+    db.from('contest_themes').select('month, title').lte('month', now).order('month', { ascending: false }).limit(24),
+  ]);
+  if (error) { show(errorBox(error)); return; }
+
+  // Days left in the current month (Moscow time is close enough for a countdown)
+  let left = null;
+  if (isNow) {
+    const [y, m] = now.split('-').map(Number);
+    const end = Date.UTC(y, m, 1) - 3 * 3600 * 1000;
+    left = Math.max(0, Math.ceil((end - Date.now()) / 86400000));
+  }
+
+  const entryRows = entries && entries.length ? entries.map((e) => h('div', { class: 'entry' },
+    h('div', { class: 'place' + (e.place <= 3 ? ' top' + e.place : '') }, e.place),
+    h('div', {},
+      h('a', { class: 'title', href: '#/work/' + e.id }, e.title),
+      h('div', { class: 'chips' }, h('a', { href: '#/author/' + e.user_id }, e.author),
+        h('span', { class: 'genre' }, GENRES[e.genre] || e.genre))),
+    h('div', { class: 'score' },
+      h('b', {}, Number(e.contest_score).toFixed(2)),
+      h('span', {}, e.n_ratings ? '★ ' + Number(e.avg_score).toFixed(2) + ' · ' + plural(e.n_ratings, 'vote') : 'no votes yet'))))
+    : [h('p', { class: 'empty' }, isNow ? 'No entries yet. Be the first!' : 'Nobody took part this month.')];
+
+  const reviewRows = reviewers && reviewers.length ? reviewers.map((r) => h('li', {},
+    h('b', {}, r.place + '. '), h('a', { href: '#/author/' + r.user_id }, r.name), h('span', { class: 'rank' }, ' — ' + plural(r.n_reviews, 'review'))))
+    : [h('li', { class: 'rank' }, 'No reviews yet.')];
+
+  // Archive: month -> winners
+  const byMonth = {};
+  for (const w of winners || []) (byMonth[w.month] = byMonth[w.month] || []).push(w);
+  const archive = (themes || []).filter((t) => t.month !== now).map((t) => h('li', {},
+    h('a', { href: '#/contests?month=' + t.month }, fmtMonth(t.month) + ': ' + t.title),
+    h('span', { class: 'sub' }, (byMonth[t.month] || []).map((w) =>
+      (w.kind === 'reviews' ? '✍ ' : '🏆 ') + w.name + (w.title ? ' (“' + w.title + '”)' : '')).join(' · ') || 'no winner')));
+
+  show(
+    h('div', { class: 'tabs' },
+      h('a', { class: isNow ? 'active' : '', href: '#/contests' }, 'This month'),
+      !isNow ? h('a', { class: 'active', href: '#/contests?month=' + month }, fmtMonth(month)) : null),
+    h('div', { class: 'contest-card' },
+      h('small', {}, (isNow ? 'Contest of the month · ' : 'Contest · ') + fmtMonth(month) + (isNow ? ' · ' + plural(left, 'day') + ' left' : ' · finished')),
+      h('h2', {}, theme ? theme.title : 'Contest'),
+      h('p', {}, theme ? theme.description : ''),
+      isNow ? h('a', { class: 'btn', href: '#/write' }, 'Take part: publish your entry') : null),
+    h('h3', {}, '🏆 Leaderboard'),
+    h('p', { class: 'rank' }, 'Readers vote with stars. Score = average stars with two extra “3-star” votes, so a single 5 does not win at once.'),
+    h('div', {}, ...entryRows),
+    h('h3', {}, '✍ Review champion'),
+    h('p', { class: 'rank' }, 'Who wrote the most reviews this month (comments of 40+ characters on works of other authors).'),
+    h('ol', { class: 'side-list plain' }, ...reviewRows),
+    archive.length ? h('h3', {}, 'Past contests') : null,
+    archive.length ? h('ul', { class: 'side-list' }, ...archive) : null);
+}
+
+// ---------- page: reviews wanted ----------
+async function reviewsPage() {
+  const { data, error } = await db.from('work_stats').select('*').eq('wants_reviews', true)
+    .order('n_comments', { ascending: true }).order('created_at', { ascending: false }).limit(50);
+  if (error) { show(errorBox(error)); return; }
+  show(
+    h('h2', {}, '✍ Reviews wanted'),
+    h('p', { class: 'rank' }, 'These authors ask readers for honest reviews. Works with the fewest comments come first. ' +
+      'To ask for reviews yourself, open your work and click “Ask for reviews”.'),
+    data.length ? h('div', {}, ...data.map(workRow)) : h('p', { class: 'empty' }, 'Nobody asks for reviews right now.'));
+}
+
+// ---------- collections ----------
+function coverColors(title) {
+  let hash = 7;
+  for (const ch of title || '') hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  return `linear-gradient(160deg, hsl(${hue} 40% 42%), hsl(${(hue + 50) % 360} 45% 26%))`;
+}
+
+function collectionCover(c) {
+  const n = c.collection_items && c.collection_items[0] ? c.collection_items[0].count : null;
+  const cover = h('a', { class: 'cover', href: '#/collection/' + c.id },
+    h('span', { class: 'cover-title' }, c.title),
+    c.author ? h('span', { class: 'cover-author' }, c.author) : null);
+  cover.style.background = coverColors(c.title);
+  return h('div', { class: 'book' }, cover,
+    h('a', { class: 'book-name', href: '#/collection/' + c.id }, c.title),
+    n !== null ? h('span', { class: 'sub' }, plural(n, 'work')) : null);
+}
+
+async function collectionPage(id) {
+  const { data: c, error } = await db.from('collections')
+    .select('id, user_id, title, description, created_at, profiles(name), collection_items(position, works(id, title, genre))')
+    .eq('id', id).maybeSingle();
+  if (error) { show(errorBox(error)); return; }
+  if (!c) { show(h('p', { class: 'empty' }, 'Collection not found.')); return; }
+  const mine = me && me.id === c.user_id;
+  const items = (c.collection_items || []).filter((i) => i.works).sort((a, b) => a.position - b.position);
+  const author = c.profiles ? c.profiles.name : '';
+  const cover = h('div', { class: 'cover big' }, h('span', { class: 'cover-title' }, c.title), h('span', { class: 'cover-author' }, author));
+  cover.style.background = coverColors(c.title);
+  show(
+    h('a', { href: '#/author/' + c.user_id, class: 'rank' }, '← ' + author),
+    h('div', { class: 'collection-head' },
+      cover,
+      h('div', {},
+        h('div', { class: 'rank' }, 'Collection'),
+        h('h2', { class: 'work-title' }, c.title),
+        h('div', { class: 'chips' }, h('a', { href: '#/author/' + c.user_id }, h('b', {}, author)),
+          h('span', {}, fmtDate(c.created_at)), h('span', {}, plural(items.length, 'work'))),
+        c.description ? h('p', { style: 'white-space:pre-wrap' }, c.description) : null,
+        mine ? h('div', { class: 'chips' },
+          h('a', { href: '#/collection-edit/' + c.id }, '✎ Edit'),
+          h('button', {
+            class: 'linkbtn danger',
+            onclick: async () => {
+              if (!confirm('Delete this collection? The works themselves stay.')) return;
+              await db.from('collections').delete().eq('id', c.id);
+              location.hash = '#/author/' + c.user_id;
+            },
+          }, '🗑 Delete')) : null)),
+    h('h3', {}, 'Contents'),
+    items.length
+      ? h('ol', { class: 'toc' }, ...items.map((i) => h('li', {},
+          h('a', { href: '#/work/' + i.works.id }, i.works.title), h('span', { class: 'rank' }, ' · ' + (GENRES[i.works.genre] || i.works.genre)))))
+      : h('p', { class: 'rank' }, 'This collection is empty.'));
+}
+
+async function collectionEditPage(editId) {
+  if (!me) { show(h('h2', {}, 'New collection'), needLogin('Sign in to make collections of your works.')); return; }
+  let col = null;
+  let chosen = [];
+  if (editId) {
+    const { data } = await db.from('collections').select('*, collection_items(work_id, position)').eq('id', editId).maybeSingle();
+    if (!data || data.user_id !== me.id) { show(h('p', { class: 'empty' }, 'You can edit only your own collections.')); return; }
+    col = data;
+    chosen = (data.collection_items || []).sort((a, b) => a.position - b.position).map((i) => i.work_id);
+  }
+  const { data: myWorks } = await db.from('works').select('id, title, genre, created_at').eq('user_id', me.id).order('created_at', { ascending: true });
+  if (!myWorks || !myWorks.length) {
+    show(h('h2', {}, 'New collection'), h('p', { class: 'empty' }, 'Publish some works first, then gather them into a collection.'),
+      h('div', { class: 'empty' }, h('a', { class: 'btn', href: '#/write' }, 'Publish a work')));
+    return;
+  }
+  const title = h('input', { maxLength: 150, required: true, value: col ? col.title : '' });
+  const desc = h('textarea', { maxLength: 2000, value: col && col.description ? col.description : '' });
+  // Order = order of clicking; already chosen works keep their order
+  const order = [...chosen];
+  const numbers = {};
+  const boxes = myWorks.map((w) => {
+    const cb = h('input', { type: 'checkbox', checked: chosen.includes(w.id) });
+    cb.style.width = 'auto';
+    const num = h('b', { class: 'num' });
+    numbers[w.id] = num;
+    cb.onchange = () => {
+      const i = order.indexOf(w.id);
+      if (cb.checked && i < 0) order.push(w.id);
+      if (!cb.checked && i >= 0) order.splice(i, 1);
+      paint();
+    };
+    return h('label', { class: 'check' }, cb, num, h('span', {}, w.title, h('span', { class: 'rank' }, ' · ' + (GENRES[w.genre] || w.genre))));
+  });
+  function paint() { for (const [wid, el] of Object.entries(numbers)) { const i = order.indexOf(Number(wid)); el.textContent = i >= 0 ? (i + 1) + '.' : ''; } }
+  paint();
+  const msg = h('p', { class: 'msg' });
+  const btn = h('button', { class: 'btn', type: 'submit' }, col ? 'Save collection' : 'Create collection');
+  show(
+    h('h2', {}, col ? 'Edit collection' : 'New collection'),
+    h('form', {
+      class: 'form',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        btn.disabled = true;
+        const row = { title: title.value.trim(), description: desc.value.trim() || null };
+        const res = col
+          ? await db.from('collections').update(row).eq('id', col.id).select('id').single()
+          : await db.from('collections').insert(row).select('id').single();
+        if (res.error) { btn.disabled = false; setMsg(msg, res.error.message); return; }
+        const cid = res.data.id;
+        await db.from('collection_items').delete().eq('collection_id', cid);
+        if (order.length) {
+          const { error: e2 } = await db.from('collection_items').insert(order.map((wid, i) => ({ collection_id: cid, work_id: wid, position: i })));
+          if (e2) { btn.disabled = false; setMsg(msg, e2.message); return; }
+        }
+        loadSidebars();
+        location.hash = '#/collection/' + cid;
+      },
+    },
+      h('label', {}, 'Title of the collection', title),
+      h('label', {}, 'A few words about it (optional)', desc),
+      h('div', { class: 'rank' }, 'Choose works. The order you click them in is the order in the book.'),
+      h('div', { class: 'checklist' }, ...boxes),
       h('div', {}, btn),
       msg));
 }
@@ -542,6 +841,11 @@ function aboutPage() {
       ...qa('What are fame points?', 'Fame = all stars your works received + 1 point for every comment on your works + 3 points for every published work. The authors list is sorted by fame.'),
       ...qa('What is sympathy?', 'Sympathy is the average star score (1 to 5) of all ratings of your works.'),
       ...qa('Can I rate my own work?', 'No. You can rate only works of other authors, one rating per work. You can change your rating later.'),
+      ...qa('What are contests?', 'Every month there is a new theme (see “Contests”). When you publish a work, tick “Submit to the contest of the month”. One entry per author per month. Readers vote with stars. The winner is found automatically when the month ends (Moscow time) and gets a 🏆 badge on the author page.'),
+      ...qa('What is the review champion?', 'A second monthly contest: whoever writes the most reviews wins. Only comments of 40+ characters on works of other authors count.'),
+      ...qa('What are topics?', 'A topic says what a work is about: love, nature, the city and so on. You can find all works on one topic in “Publications”.'),
+      ...qa('How do I get reviews?', 'Open your work and click “Ask for reviews” (or tick the box when you publish). Your work appears in “Reviews wanted”, where readers look for works to comment on.'),
+      ...qa('What is a collection?', 'A small book made of your works. On your author page click “+ New collection”, give it a title and choose works in the order you like.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));
 }
 
@@ -559,6 +863,17 @@ function drawAccount() {
 }
 
 async function loadSidebars() {
+  const [{ data: asks }, { data: cols }, { data: theme }] = await Promise.all([
+    db.from('work_stats').select('id, title, author, n_comments').eq('wants_reviews', true).order('n_comments', { ascending: true }).limit(4),
+    db.from('collections').select('id, title, profiles(name)').order('created_at', { ascending: false }).limit(4),
+    db.from('contest_themes').select('title').eq('month', currentMonth()).maybeSingle(),
+  ]);
+  $('side-asks').replaceChildren(...(asks && asks.length ? asks.map((w) =>
+    h('li', {}, h('a', { href: '#/work/' + w.id }, w.title), h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
+  $('side-cols').replaceChildren(...(cols && cols.length ? cols.map((c) =>
+    h('li', {}, h('a', { href: '#/collection/' + c.id }, c.title), h('span', { class: 'sub' }, c.profiles ? c.profiles.name : ''))) : [h('li', { class: 'sub' }, 'No collections yet')]));
+  if (theme) $('side-contest').textContent = theme.title;
+
   const [{ data: authors }, { data: read }, { data: comments }] = await Promise.all([
     db.from('profiles').select('id, name, created_at').order('created_at', { ascending: false }).limit(5),
     db.from('work_stats').select('id, title, author, views').order('views', { ascending: false }).limit(5),
