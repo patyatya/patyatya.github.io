@@ -34,6 +34,8 @@ lines = 0
 for path in glob.glob(os.path.join(src, lang, "*.txt")):
     with open(path, encoding="utf-8") as f:
         for line in f:
+            if "http" in line or "פרויקט בן" in line:   # links and the Ben-Yehuda credit line under every text
+                continue
             low = line.lower().replace("ё", "е").replace("’", "'")
             toks = WORD.findall(low)
             if len(toks) < 2 or len(toks) > MAXTOK:  # skip titles, empty and prose-like lines
