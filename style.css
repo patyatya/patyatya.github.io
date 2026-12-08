@@ -120,6 +120,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
 body, .card, input, textarea, select { transition: background-color 0.3s, color 0.3s; }
 .account .dot { color: var(--muted); margin: 0 6px; }
 
+/* Full width switch: no 1260px column, the site fills the screen */
+html[data-wide="1"] .topbar, html[data-wide="1"] .layout, html[data-wide="1"] footer.site { max-width: none; }
+
 /* ---------- Layout ---------- */
 .layout {
   max-width: 1260px;
