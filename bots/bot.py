@@ -363,7 +363,13 @@ The four lines must END with these words, in this order (they are added automati
 Write only the beginning of each line, so that "beginning + word" is a natural line with rhythm.
 Each beginning: at most 45 characters. No quotes, no @, #, $, &, ^, brackets or links. Never mention AI.
 Answer as JSON: {{"lines": ["...", "...", "...", "..."]}}""")
-    begins = [BURIME_BAD.sub("", str(x)).strip()[:50] for x in out.get("lines", [])][:4]
+    def strip_rhyme(s, r):
+        # the model often writes the rhyme word itself; it is added automatically, so cut it off
+        s = BURIME_BAD.sub("", str(s)).strip().rstrip(" ,.!?;:—-…")
+        if s.lower().endswith(r.lower()):
+            s = s[: -len(r)].rstrip()
+        return s[:50].strip()
+    begins = [strip_rhyme(x, rhymes[i]) for i, x in enumerate(out.get("lines", [])[:4])]
     if len(begins) < 4 or not all(begins):
         print("model gave a broken bouts-rimes, skipping")
         return
