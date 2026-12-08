@@ -64,7 +64,7 @@ def build(name, events):
         html_en.append(f"<p>{escape(l_en)}<br><i>“{escape(quote)}”</i><br><a href=\"{link}\">Read and answer</a></p>")
         html_ru.append(f"<p>{escape(l_ru)}<br><i>«{escape(quote)}»</i><br><a href=\"{link}\">Прочитать и ответить</a></p>")
     off_en = f"You get these letters because you are a member of Patyatya. To stop them, untick “Email me” in My profile: {SITE}#/profile"
-    off_ru = f"Вы получили это письмо как участник Patyatya. Чтобы отключить письма, снимите галочку «Email me» в профиле: {SITE}#/profile"
+    off_ru = f"Вы получили это письмо как участник Patyatya. Чтобы отключить письма, снимите галочку «Присылать письмо» в профиле: {SITE}#/profile"
     text = "\n".join([f"Dear {name},", ""] + en + ["Patyatya, a small literary club", "", "— — —", "",
                       f"Здравствуйте, {name}!", ""] + ru + ["Patyatya, небольшой литературный клуб", "", "— — —",
                       off_en, off_ru])
