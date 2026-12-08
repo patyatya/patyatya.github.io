@@ -119,6 +119,8 @@ const RU = {
   '🏆 You already entered the contest “{t}” this month.': '🏆 В этом месяце вы уже участвуете в конкурсе «{t}».',
   '🏆 Submit to the contest of the month: “{t}”': '🏆 Отправить на конкурс месяца: «{t}»',
   ' One entry per author per month.': ' Одна работа от автора в месяц.',
+  '💰 Pay quills for reviews (optional)': '💰 Заплатить тубриками за отзывы (по желанию)', '· change it on the work page.': '· изменить можно на странице работы.',
+  'The work is saved, but the review quills were not offered: {e}': 'Работа сохранена, но тубрики за отзывы не назначены: {e}',
   'Save changes': 'Сохранить изменения', 'Publish': 'Опубликовать', 'Edit work': 'Редактирование работы',
   'Title': 'Название', 'Genre': 'Жанр', 'Topic: what is it about?': 'Тема: о чём это?', 'Text': 'Текст',
   '✍ Ask for reviews: show this work in “Reviews wanted” so readers comment on it':

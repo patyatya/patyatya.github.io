@@ -690,6 +690,27 @@ async function writePage(editId) {
   const asks = h('input', { type: 'checkbox', checked: work ? work.wants_reviews : false });
   asks.style.width = 'auto';
 
+  // Paid reviews right here: the same offer as the "💰 Pay for reviews" box on the work page
+  await refreshBounties();
+  const active = work ? BOUNTIES.get(work.id) : null;
+  const payOn = h('input', { type: 'checkbox' });
+  payOn.style.width = 'auto';
+  const reward = h('input', { type: 'number', min: 1, max: 1000, value: 10, class: 'num' });
+  const count = h('input', { type: 'number', min: 1, max: 50, value: 3, class: 'num' });
+  const total = h('b', {}, '30');
+  const upd = () => { total.textContent = (Number(reward.value) || 0) * (Number(count.value) || 0); };
+  reward.oninput = upd; count.oninput = upd;
+  const payFields = h('div', { class: 'bounty-box', hidden: true },
+    reward, h('span', {}, ' 🪶 for each of '), count, h('span', {}, ' reviews = '), total, h('span', {}, ' 🪶'),
+    h('p', { class: 'rank' }, 'The quills are frozen now. Each reader gets the reward once, for a review of 40+ characters. You can cancel any time and get the rest back.'));
+  payOn.onchange = () => { payFields.hidden = !payOn.checked; if (payOn.checked) asks.checked = true; };
+  const payLine = active
+    ? h('p', { class: 'rank' }, t('💰 You pay {n} 🪶 for a review', { n: active.reward }),
+        t(' · {q} 🪶 frozen, {left} left ', { q: active.remaining, left: plural(Math.floor(active.remaining / active.reward), 'review') }),
+        '· change it on the work page.')
+    : h('div', {}, h('label', { class: 'check' }, payOn, h('span', {}, '💰 Pay quills for reviews (optional)')), payFields);
+  asks.addEventListener('change', () => { if (!asks.checked) { payOn.checked = false; payFields.hidden = true; } });
+
   // Contest of the month: only for new works, one entry per author per month
   let contestBox = null;
   const enter = h('input', { type: 'checkbox' });
@@ -729,6 +750,17 @@ async function writePage(editId) {
           : await db.from('works').insert(row).select('id').single();
         btn.disabled = false;
         if (res.error) { setMsg(msg, res.error.message); return; }
+        if (!active && payOn.checked) {
+          const { error: e2 } = await db.rpc('offer_bounty', { wid: res.data.id, reward: Number(reward.value), reviews: Number(count.value) });
+          if (e2) {
+            // the work is saved; from now on this form edits it (no second copy), and the quills can be fixed and saved again
+            work = { id: res.data.id };
+            btn.textContent = t('Save changes');
+            setMsg(msg, t('The work is saved, but the review quills were not offered: {e}', { e: t(e2.message) }));
+            return;
+          }
+          drawAccount();
+        }
         loadSidebars();
         location.hash = '#/work/' + res.data.id;
       },
@@ -739,6 +771,7 @@ async function writePage(editId) {
       h('label', {}, 'Text', content),
       contestBox,
       h('label', { class: 'check' }, asks, h('span', {}, '✍ Ask for reviews: show this work in “Reviews wanted” so readers comment on it')),
+      payLine,
       h('div', {}, btn),
       msg));
 }

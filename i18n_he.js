@@ -110,6 +110,8 @@ const HE = {
   '🏆 You already entered the contest “{t}” this month.': '🏆 החודש כבר השתתפתם בתחרות “{t}”.',
   '🏆 Submit to the contest of the month: “{t}”': '🏆 הגשה לתחרות החודש: “{t}”',
   ' One entry per author per month.': ' יצירה אחת לכל כותב בחודש.',
+  '💰 Pay quills for reviews (optional)': '💰 תשלום בנוצות על ביקורות (לא חובה)', '· change it on the work page.': '· אפשר לשנות בעמוד היצירה.',
+  'The work is saved, but the review quills were not offered: {e}': 'היצירה נשמרה, אבל הנוצות לביקורות לא הוצעו: {e}',
   'Save changes': 'שמירת השינויים', 'Publish': 'פרסום', 'Edit work': 'עריכת יצירה',
   'Title': 'כותרת', 'Genre': 'סוגה', 'Topic: what is it about?': 'נושא: על מה זה?', 'Text': 'טקסט',
   '✍ Ask for reviews: show this work in “Reviews wanted” so readers comment on it':
