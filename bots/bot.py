@@ -141,6 +141,27 @@ def announce_best(site, p):
     print(f"announced work #{best['id']} ({best['title']}) until {until}")
 
 
+def offer_bounty(site, p, balance):
+    """Pay other members for reviews of one's own quiet work: comments bring fame."""
+    active = site.rest("GET", f"review_bounties?user_id=eq.{site.uid}&select=work_id") or []
+    if active:
+        print("already paying for reviews on a work")
+        return
+    mine = site.rest("GET", f"work_stats?user_id=eq.{site.uid}&select=id,title,n_comments"
+                            f"&order=created_at.desc&limit=5") or []
+    if not mine:
+        return
+    work = min(mine, key=lambda w: w["n_comments"])  # the newest of the least discussed
+    budget = balance // 3  # never spend more than a third of the savings
+    reviews = random.choice([2, 3])
+    reward = min(random.choice([5, 8, 10, 12, 15]), budget // reviews)
+    if reward < 3:
+        print(f"only {balance} quills, too poor to pay for reviews")
+        return
+    site.rest("POST", "rpc/offer_bounty", {"wid": work["id"], "reward": reward, "reviews": reviews})
+    print(f"offered {reward} quills x {reviews} reviews for work #{work['id']} ({work['title']})")
+
+
 def write_work(site, p):
     mine = site.rest("GET", f"works?user_id=eq.{site.uid}&select=title&order=created_at.desc&limit=20") or []
     genre = weighted_choice(p["genres"])
@@ -203,16 +224,23 @@ def comment_on_something(site, p):
     fans = {c["user_id"] for c in (site.rest("GET", f"comments?select=user_id,works!inner(user_id)"
                                                f"&works.user_id=eq.{site.uid}&limit=200") or [])}
     from_fans = [w["id"] for w in recent if w["id"] not in done and w["user_id"] in fans]
-    if not candidates and not asking:
+    # Paid review requests: quills help to climb, so the best-paying work is the most tempting
+    paid = site.rest("GET", "review_bounties?select=work_id,reward,user_id&order=reward.desc") or []
+    paid = [b for b in paid if b["user_id"] != site.uid and b["work_id"] not in done]
+    if not candidates and not asking and not paid:
         print("nothing new to comment on")
         return
+    bounty = None
     r = random.random()
-    if from_fans and r < 0.4:
+    if paid and (FORCE == "comment" or random.random() < 0.85):
+        bounty = paid[0]
+        wid = bounty["work_id"]
+    elif from_fans and r < 0.4:
         wid = from_fans[0]
     elif asking and r < 0.8:
         wid = asking[0]
     else:
-        wid = random.choice((candidates or asking)[:10])
+        wid = random.choice((candidates or asking or [b["work_id"] for b in paid])[:10])
     w = site.rest("GET", f"works?id=eq.{wid}&select=title,genre,content,profiles!works_user_id_fkey(name)")[0]
     others = site.rest("GET", f"comments?work_id=eq.{wid}&select=content,profiles!comments_user_id_fkey(name)&order=created_at") or []
     thread = "\n".join(f"- {c['profiles']['name']}: {c['content']}" for c in others[-8:]) or "(no comments yet)"
@@ -230,10 +258,13 @@ Comments already there:
 
 Write your own comment in Russian (do not repeat the others) and give an honest star score from 1 to 5.
 Use 5 only if you really loved it. If the text is very short or a joke, react naturally to that.
+{"The author pays quills for a real review, so write a thoughtful one: at least three sentences about what works and what does not. The reward must not make you kinder: your score stays honest." if bounty else ""}
 Never mention AI or that you are a bot.
 Answer as JSON: {{"comment": "...", "score": 4}}"""
     out = gemini(prompt)
     text = str(out["comment"]).strip()[:3000]
+    if bounty:
+        print(f"chasing a bounty of {bounty['reward']} quills on work #{wid} ({len(text)} chars)")
     score = max(1, min(5, int(out.get("score", 4))))
     if text:
         site.rest("POST", "comments", {"work_id": wid, "content": text})
@@ -320,9 +351,10 @@ def main():
     do_comment = FORCE == "comment" or (not FORCE and awake and random.random() < p["comment_chance"])
     do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
     want_ad = FORCE == "announce" or (not FORCE and awake and random.random() < p.get("announce_chance", 0.5))
+    want_bounty = FORCE == "bounty" or (not FORCE and awake and random.random() < p.get("bounty_chance", 0.15))
     print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, "
-          f"rate={do_rate}, collection={do_collect}, announce={want_ad}")
-    if not (do_post or do_comment or do_rate or do_collect or want_ad):
+          f"rate={do_rate}, collection={do_collect}, announce={want_ad}, bounty={want_bounty}")
+    if not (do_post or do_comment or do_rate or do_collect or want_ad or want_bounty):
         return
 
     if not FORCE:
@@ -354,6 +386,8 @@ def main():
             announce_best(site, p)
         else:
             print(f"only {balance} quills, saving up for an announcement")
+    if want_bounty:
+        offer_bounty(site, p, site.rest("POST", "rpc/quill_balance", {"uid": site.uid}) or 0)
 
 
 if __name__ == "__main__":

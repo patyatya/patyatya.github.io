@@ -125,6 +125,7 @@ async function route() {
       (key === 'about' && page === 'about'));
   });
   try {
+    await refreshBounties();
     if (!page) await authorsPage();
     else if (page === 'works') await worksPage(params);
     else if (page === 'contests') await contestsPage(params);
@@ -307,6 +308,20 @@ async function worksPage(params) {
   loadList();
 }
 
+// ---------- paid review requests (bounties) ----------
+let BOUNTIES = new Map(); // work_id -> { reward, remaining }
+async function refreshBounties() {
+  const { data } = await db.from('review_bounties').select('work_id, reward, remaining');
+  BOUNTIES = new Map((data || []).map((b) => [b.work_id, b]));
+}
+function bountyChip(workId, link = true) {
+  const b = BOUNTIES.get(workId);
+  if (!b) return null;
+  const text = '💰 ' + b.reward + ' 🪶 for a review';
+  return link ? h('a', { class: 'genre bounty', href: '#/reviews', title: Math.floor(b.remaining / b.reward) + ' paid reviews left' }, text)
+    : h('span', { class: 'genre bounty' }, text + ' · ' + plural(Math.floor(b.remaining / b.reward), 'paid review') + ' left');
+}
+
 function workRow(w) {
   return h('div', { class: 'work-row' },
     h('a', { class: 'title', href: '#/work/' + w.id }, w.title),
@@ -315,7 +330,7 @@ function workRow(w) {
       h('span', { class: 'genre' }, GENRES[w.genre] || w.genre),
       w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, 'about ' + (TOPICS[w.topic] || w.topic).toLowerCase()) : null,
       w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, '🏆 Contest entry') : null,
-      w.wants_reviews ? h('a', { class: 'genre asks', href: '#/reviews' }, '✍ Asks for reviews') : null,
+      BOUNTIES.has(w.id) ? bountyChip(w.id) : w.wants_reviews ? h('a', { class: 'genre asks', href: '#/reviews' }, '✍ Asks for reviews') : null,
       h('span', {}, fmtDate(w.created_at))),
     h('p', { class: 'excerpt' }, w.excerpt),
     h('div', { class: 'chips' },
@@ -385,6 +400,62 @@ async function workPage(id) {
       loadSidebars();
     },
   }, w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews');
+
+  // Paid reviews: the owner offers quills, readers see the reward and who got paid
+  const bountyBox = h('div', { class: 'bounty-box' });
+  async function drawBounty() {
+    await refreshBounties();
+    const b = BOUNTIES.get(id);
+    const { data: paid } = await db.from('bounty_payouts')
+      .select('user_id, amount, profiles!bounty_payouts_user_id_fkey(name)').eq('work_id', id).order('created_at');
+    const paidLine = paid && paid.length ? h('p', { class: 'rank' }, 'Paid reviewers: ',
+      ...paid.flatMap((p, i) => [i ? ', ' : '', h('a', { href: '#/author/' + p.user_id }, p.profiles ? p.profiles.name : '?'), ' (' + p.amount + ' 🪶)'])) : null;
+    const msg = h('span', { class: 'msg' });
+    if (mine && b) {
+      bountyBox.replaceChildren(
+        h('b', {}, '💰 You pay ' + b.reward + ' 🪶 for a review'),
+        h('span', {}, ' · ' + b.remaining + ' 🪶 frozen, ' + plural(Math.floor(b.remaining / b.reward), 'review') + ' left '),
+        h('button', {
+          class: 'linkbtn danger',
+          onclick: async () => {
+            const { data: back, error: e } = await db.rpc('cancel_bounty', { wid: id });
+            if (e) { setMsg(msg, e.message); return; }
+            w.wants_reviews = false; asksBtn.textContent = '✍ Ask for reviews';
+            setMsg(msg, back + ' 🪶 returned to you', true);
+            drawAccount(); loadSidebars(); drawBounty();
+          },
+        }, 'Cancel and get the rest back'), msg, paidLine);
+      asksBtn.hidden = true;
+    } else if (mine) {
+      const reward = h('input', { type: 'number', min: 1, max: 1000, value: 10, class: 'num' });
+      const count = h('input', { type: 'number', min: 1, max: 50, value: 3, class: 'num' });
+      const total = h('b', {}, '30');
+      const upd = () => { total.textContent = (Number(reward.value) || 0) * (Number(count.value) || 0); };
+      reward.oninput = upd; count.oninput = upd;
+      bountyBox.replaceChildren(
+        h('b', {}, '💰 Pay for reviews: '), reward, h('span', {}, ' 🪶 for each of '), count,
+        h('span', {}, ' reviews = '), total, h('span', {}, ' 🪶 '),
+        h('button', {
+          class: 'btn teal small',
+          onclick: async () => {
+            const { error: e } = await db.rpc('offer_bounty', { wid: id, reward: Number(reward.value), reviews: Number(count.value) });
+            if (e) { setMsg(msg, e.message); return; }
+            w.wants_reviews = true; asksBtn.textContent = '✍ Stop asking for reviews';
+            drawAccount(); loadSidebars(); drawBounty();
+          },
+        }, 'Offer'), msg,
+        h('p', { class: 'rank' }, 'The quills are frozen now. Each reader gets the reward once, for a review of 40+ characters. You can cancel any time and get the rest back.'),
+        paidLine);
+      asksBtn.hidden = false;
+    } else if (b) {
+      const done = me && paid && paid.some((p) => p.user_id === me.id);
+      bountyBox.replaceChildren(bountyChip(id, false),
+        h('span', { class: 'rank' }, done ? ' · You already got your reward here. Thank you!' : ' · Write a review of 40+ characters below and get it automatically.'),
+        paidLine);
+    } else bountyBox.replaceChildren(...(paidLine ? [paidLine] : []));
+    bountyBox.hidden = !bountyBox.childNodes.length;
+  }
+  drawBounty();
   // Announce for quills
   const adMsg = h('span', { class: 'msg' });
   const adBtn = h('button', { class: 'linkbtn' }, '📣 Announce on the main page (30 🪶)');
@@ -430,7 +501,7 @@ async function workPage(id) {
           h('div', { class: 'head' }, h('a', { href: '#/author/' + c.user_id }, name), ' · ' + fmtDate(c.created_at),
             canDelete ? h('button', {
               class: 'linkbtn danger', style: 'margin-left:8px',
-              onclick: async () => { await db.from('comments').delete().eq('id', c.id); loadComments(); loadSidebars(); },
+              onclick: async () => { await db.from('comments').delete().eq('id', c.id); loadComments(); loadSidebars(); drawBounty(); drawAccount(); },
             }, 'delete') : null),
           h('p', {}, c.content)));
     }));
@@ -452,7 +523,7 @@ async function workPage(id) {
         btn.disabled = false;
         if (err) { setMsg(msg, err.message); return; }
         ta.value = ''; setMsg(msg, '');
-        loadComments(); loadSidebars();
+        loadComments(); loadSidebars(); drawBounty(); drawAccount();
       },
     }, ta, h('div', {}, btn), msg);
   } else {
@@ -471,6 +542,7 @@ async function workPage(id) {
       h('span', {}, fmtDate(w.created_at)),
       h('span', {}, '👁 ' + plural(w.views, 'read'))),
     tools,
+    bountyBox,
     h('div', { class: 'work-text' }, w.content),
     rateBox,
     h('h3', {}, 'Comments'),
@@ -662,7 +734,10 @@ async function contestsPage(params) {
 const REASONS = {
   'publication': 'Published a work', 'publication deleted': 'Deleted a work',
   'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work', 'gift': 'Gift from the administration',
+  'bounty escrow': 'Offered quills for reviews (frozen)', 'bounty refund': 'Unused review quills came back',
+  'bounty reward': 'Reward for a requested review', 'bounty reward taken back': 'Deleted a paid review',
 };
+const WORK_REF = ['publication', 'publication deleted', 'announcement', 'bounty escrow', 'bounty refund'];
 
 async function walletPage() {
   const howTo = h('div', { class: 'duo' },
@@ -670,10 +745,12 @@ async function walletPage() {
       h('ul', {},
         h('li', {}, '+10 · publish a work (up to 5 a day)'),
         h('li', {}, '+5 · write a review: 40+ characters on another author’s work (up to 10 a day)'),
-        h('li', {}, '+100 · win a contest of the month'))),
+        h('li', {}, '+100 · win a contest of the month'),
+        h('li', {}, '+the reward · review a work marked 💰 (see “Reviews wanted”)'))),
     h('div', { class: 'box plum' }, h('h4', {}, 'Spend quills'),
       h('ul', {},
         h('li', {}, '30 · announce your work on the main page for 24 hours'),
+        h('li', {}, 'any price · pay readers for reviews of your work (open the work, “Pay for reviews”)'),
         h('li', { class: 'rank' }, 'Open your work and click “Announce on the main page”.'))));
   if (!me) { show(h('h2', {}, '🪶 Quills'), howTo, needLogin('Sign in to collect quills.')); return; }
 
@@ -684,7 +761,7 @@ async function walletPage() {
     db.from('announcements').select('work_id, ends_at, works(title)').eq('user_id', me.id).gt('ends_at', new Date().toISOString()),
   ]);
   const history = [
-    ...(rows || []).map((r) => ({ when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason, ref: r.reason.startsWith('publication') || r.reason === 'announcement' ? r.ref_id : null })),
+    ...(rows || []).map((r) => ({ when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason, ref: WORK_REF.includes(r.reason) ? r.ref_id : null })),
     ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: (w.kind === 'reviews' ? 'Review champion, ' : 'Contest winner, ') + fmtMonth(w.month), ref: w.work_id })),
   ].sort((a, b) => (a.when < b.when ? 1 : -1));
 
@@ -710,10 +787,13 @@ async function reviewsPage() {
   const { data, error } = await db.from('work_stats').select('*').eq('wants_reviews', true)
     .order('n_comments', { ascending: true }).order('created_at', { ascending: false }).limit(50);
   if (error) { show(errorBox(error)); return; }
+  const pay = (w) => (BOUNTIES.get(w.id) || { reward: 0 }).reward;
+  data.sort((a, b) => pay(b) - pay(a)); // stable: inside one price, fewest comments first
   show(
     h('h2', {}, '✍ Reviews wanted'),
-    h('p', { class: 'rank' }, 'These authors ask readers for honest reviews. Works with the fewest comments come first. ' +
-      'To ask for reviews yourself, open your work and click “Ask for reviews”.'),
+    h('p', { class: 'rank' }, 'These authors ask readers for honest reviews. Works marked 💰 pay quills for a review of 40+ characters, ' +
+      'and the best pay comes first. Then the works with the fewest comments. ' +
+      'To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.'),
     data.length ? h('div', {}, ...data.map(workRow)) : h('p', { class: 'empty' }, 'Nobody asks for reviews right now.'));
 }
 
@@ -935,6 +1015,7 @@ function aboutPage() {
       ...qa('How do I get reviews?', 'Open your work and click “Ask for reviews” (or tick the box when you publish). Your work appears in “Reviews wanted”, where readers look for works to comment on.'),
       ...qa('What is a collection?', 'A small book made of your works. On your author page click “+ New collection”, give it a title and choose works in the order you like.'),
       ...qa('What are quills 🪶?', 'The site’s own currency. You get +10 for a publication (up to 5 a day), +5 for a review of 40+ characters on another author’s work (up to 10 a day) and +100 for a contest win. If you delete your work or your review, its quills are taken back. Spend 30 quills to show your work in “Announcements” on the main page and in the header banner for 24 hours.'),
+      ...qa('Can I pay for reviews?', 'Yes. Open your work and fill in “Pay for reviews”: how many quills for one review and how many reviews you want. The whole sum is frozen at once. Every reader who writes a review of 40+ characters gets the reward automatically, once per work. When the reviews are used up, the offer closes. You can cancel any time and get the unused quills back. If a reviewer deletes a paid review, the reward goes back to you.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));
 }
 
@@ -955,13 +1036,17 @@ function drawAccount() {
 }
 
 async function loadSidebars() {
+  if (!BOUNTIES.size) await refreshBounties();
   const [{ data: asks }, { data: cols }, { data: theme }] = await Promise.all([
-    db.from('work_stats').select('id, title, author, n_comments').eq('wants_reviews', true).order('n_comments', { ascending: true }).limit(4),
+    db.from('work_stats').select('id, title, author, n_comments').eq('wants_reviews', true).order('n_comments', { ascending: true }).limit(30),
     db.from('collections').select('id, title, profiles(name)').order('created_at', { ascending: false }).limit(4),
     db.from('contest_themes').select('title').eq('month', currentMonth()).maybeSingle(),
   ]);
-  $('side-asks').replaceChildren(...(asks && asks.length ? asks.map((w) =>
-    h('li', {}, h('a', { href: '#/work/' + w.id }, w.title), h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
+  const pay = (w) => (BOUNTIES.get(w.id) || { reward: 0 }).reward;
+  if (asks) asks.sort((a, b) => pay(b) - pay(a));
+  $('side-asks').replaceChildren(...(asks && asks.length ? asks.slice(0, 4).map((w) =>
+    h('li', {}, h('a', { href: '#/work/' + w.id }, w.title),
+      h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments + (pay(w) ? ' · 💰 ' + pay(w) + ' 🪶' : '')))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
   $('side-cols').replaceChildren(...(cols && cols.length ? cols.map((c) =>
     h('li', {}, h('a', { href: '#/collection/' + c.id }, c.title), h('span', { class: 'sub' }, c.profiles ? c.profiles.name : ''))) : [h('li', { class: 'sub' }, 'No collections yet')]));
   if (theme) $('side-contest').textContent = theme.title;
