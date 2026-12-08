@@ -4,348 +4,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Patyatya</title>
-  <style>
-    * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
-    body {
-      overflow: hidden;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      color: #fff;
-      background: linear-gradient(120deg, #ff6b9d, #c56cf0, #4b7bec, #26de81, #fed330);
-      background-size: 400% 400%;
-      animation: bg-shift 16s ease infinite;
-    }
-    @keyframes bg-shift {
-      0%   { background-position: 0% 50%; }
-      50%  { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-
-    /* Floating bubbles in the background */
-    .bubble {
-      position: absolute;
-      bottom: -120px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.22);
-      animation: rise linear infinite;
-      pointer-events: none;
-    }
-    @keyframes rise {
-      to { transform: translateY(-120vh) rotate(360deg); }
-    }
-
-    /* The big swinging button */
-    .stage {
-      position: relative;
-      height: 100%;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      z-index: 1;
-    }
-    .rope {
-      width: 4px;
-      height: 32vh;
-      margin: 0 auto;
-      background: rgba(255, 255, 255, 0.85);
-      border-radius: 2px;
-    }
-    .pendulum {
-      transform-origin: top center;
-      opacity: 0;
-      animation: drop-in 1s cubic-bezier(.2, 1.4, .4, 1) forwards,
-                 swing 3.2s ease-in-out 1s infinite;
-    }
-    @keyframes drop-in {
-      from { opacity: 0; transform: translateY(-60vh); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes swing {
-      0%   { transform: rotate(14deg); opacity: 1; }
-      50%  { transform: rotate(-14deg); opacity: 1; }
-      100% { transform: rotate(14deg); opacity: 1; }
-    }
-    .big-btn {
-      display: block;
-      margin: -2px auto 0;
-      padding: 0.55em 1.1em;
-      font-size: clamp(2.6rem, 9vw, 6rem);
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      color: #fff;
-      background: linear-gradient(135deg, #ff4f8b, #8c52ff);
-      border: 6px solid #fff;
-      border-radius: 999px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
-      cursor: pointer;
-      transition: transform 0.15s;
-    }
-    .big-btn:hover  { transform: scale(1.07); }
-    .big-btn:active { transform: scale(0.95); }
-
-    /* Panel that opens after the click */
-    .overlay {
-      position: fixed;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(20, 10, 40, 0.55);
-      z-index: 5;
-    }
-    .overlay.open { display: flex; }
-    .panel {
-      width: min(92vw, 520px);
-      padding: 32px;
-      border-radius: 24px;
-      background: #fff;
-      color: #222;
-      text-align: center;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-      animation: pop 0.35s cubic-bezier(.2, 1.4, .4, 1);
-    }
-    @keyframes pop {
-      from { transform: scale(0.6); opacity: 0; }
-      to   { transform: scale(1); opacity: 1; }
-    }
-    .panel h2 { margin-top: 0; font-size: 2rem; }
-    .panel p  { color: #555; line-height: 1.6; }
-    .panel {
-      position: relative;
-      max-height: 88vh;
-      overflow-y: auto;
-      text-align: left;
-    }
-    .panel h2 { text-align: center; }
-    .x-btn {
-      position: absolute;
-      top: 12px; right: 16px;
-      border: none; background: none;
-      font-size: 1.8rem; color: #999; cursor: pointer;
-    }
-    .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
-    .tab {
-      padding: 8px 18px; border-radius: 999px; border: 2px solid #8c52ff;
-      background: #fff; color: #8c52ff; font-weight: 600; cursor: pointer;
-    }
-    .tab.active { background: #8c52ff; color: #fff; }
-    form { display: flex; flex-direction: column; gap: 10px; }
-    input, textarea {
-      font: inherit; padding: 10px 12px;
-      border: 1px solid #ccc; border-radius: 10px; width: 100%;
-    }
-    textarea { min-height: 90px; resize: vertical; }
-    .main-btn {
-      padding: 10px 24px; font-size: 1rem; font-weight: 600;
-      border: none; border-radius: 999px; color: #fff;
-      background: linear-gradient(135deg, #ff4f8b, #8c52ff); cursor: pointer;
-    }
-    .main-btn:disabled { opacity: 0.5; cursor: default; }
-    .link-btn { border: none; background: none; color: #8c52ff; cursor: pointer; font: inherit; padding: 0; }
-    .msg { min-height: 1.2em; margin: 8px 0 0; font-size: 0.95rem; color: #c0392b; }
-    .msg.ok { color: #1e8449; }
-    .who { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: #555; }
-    .post { border-top: 1px solid #eee; padding: 12px 0; }
-    .post-head { display: flex; justify-content: space-between; font-size: 0.9rem; color: #888; }
-    .post-author { font-weight: 700; color: #8c52ff; }
-    .post-text { margin: 6px 0 0; white-space: pre-wrap; word-wrap: break-word; color: #222; }
-    .hidden { display: none !important; }
-  </style>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="stage">
+  <!-- Intro: the swinging Patyatya button -->
+  <div class="intro" id="intro">
     <div class="pendulum">
       <div class="rope"></div>
-      <button class="big-btn" id="big-btn">Patyatya</button>
+      <button class="big-btn" id="enter-btn"><img src="logo.svg" alt="">Patyatya</button>
     </div>
+    <p class="hint">Click the button to enter the literary club</p>
   </div>
 
-  <div class="overlay" id="overlay">
-    <div class="panel">
-      <button class="x-btn" id="close-btn" title="Close">&times;</button>
-      <h2>Patyatya journal</h2>
-
-      <!-- Shown when signed out -->
-      <div id="auth-box">
-        <div class="tabs">
-          <button class="tab active" id="tab-login">Sign in</button>
-          <button class="tab" id="tab-signup">Sign up</button>
-        </div>
-        <form id="auth-form">
-          <input id="f-name" class="hidden" placeholder="Your name (shown on posts)" maxlength="40">
-          <input id="f-email" type="email" placeholder="Email" required>
-          <input id="f-pass" type="password" placeholder="Password (min. 6 characters)" minlength="6" required>
-          <button class="main-btn" id="auth-submit" type="submit">Sign in</button>
-        </form>
-        <p class="msg" id="auth-msg"></p>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <img src="logo.svg" alt="Patyatya dove">
+      <div>
+        <h1>Patyatya</h1>
+        <p class="tagline">ratings · publications · reviews<br>A small literary club. Write, read, rate.</p>
       </div>
-
-      <!-- Shown when signed in -->
-      <div id="write-box" class="hidden">
-        <div class="who">
-          <span>Hi, <b id="me-name"></b>!</span>
-          <button class="link-btn" id="logout-btn">Sign out</button>
-        </div>
-        <form id="post-form">
-          <textarea id="post-text" placeholder="What do you want to say?" maxlength="5000" required></textarea>
-          <button class="main-btn" id="post-submit" type="submit">Publish</button>
-        </form>
-        <p class="msg" id="post-msg"></p>
-      </div>
-
-      <h3>Latest posts</h3>
-      <div id="feed"><p>Loading...</p></div>
+    </a>
+    <div class="banner" id="banner" title="Read it">
+      <small>Publication</small>
+      <b id="banner-text">Welcome to Patyatya</b>
     </div>
+    <div class="account" id="account"></div>
+  </header>
+
+  <div class="layout">
+    <aside class="left">
+      <ul class="nav" id="nav">
+        <li><a href="#/" data-nav="authors">Ratings</a></li>
+        <li><a href="#/works" data-nav="works">Publications</a></li>
+        <li><a href="#/about" data-nav="about">FAQ &amp; About</a></li>
+      </ul>
+      <a class="btn write-btn" href="#/write">+ Publish a work</a>
+      <div class="card">
+        <h3>Latest comments</h3>
+        <ul class="side-list" id="side-comments"><li class="sub">Loading...</li></ul>
+      </div>
+    </aside>
+
+    <main id="view" class="card">Loading...</main>
+
+    <aside class="right">
+      <div class="card">
+        <h3>New authors</h3>
+        <ul class="side-list" id="side-authors"><li class="sub">Loading...</li></ul>
+      </div>
+      <div class="card">
+        <h3>Most read</h3>
+        <ul class="side-list" id="side-read"><li class="sub">Loading...</li></ul>
+      </div>
+    </aside>
   </div>
 
-  <script>
-    // Background bubbles
-    for (let i = 0; i < 18; i++) {
-      const b = document.createElement('div');
-      b.className = 'bubble';
-      const size = 20 + Math.random() * 90;
-      b.style.width = b.style.height = size + 'px';
-      b.style.left = Math.random() * 100 + 'vw';
-      b.style.animationDuration = 8 + Math.random() * 12 + 's';
-      b.style.animationDelay = -Math.random() * 20 + 's';
-      document.body.appendChild(b);
-    }
-
-    // Open / close the panel
-    const overlay = document.getElementById('overlay');
-    document.getElementById('big-btn').onclick = () => { overlay.classList.add('open'); loadFeed(); };
-    document.getElementById('close-btn').onclick = () => overlay.classList.remove('open');
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.remove('open'); };
-  </script>
+  <footer class="site">© 2026 Patyatya · a small literary club · <a href="#/about">How ratings work</a></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    // Public project URL and publishable key. Both are safe to be public:
-    // the database rules (RLS) decide who may read, write and delete.
-    const SUPABASE_URL = 'https://twdbiqkuwovagpryannr.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_fNV3sWNhvX86r2RxiLUhVQ_ax1tFuK7';
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    const $ = (id) => document.getElementById(id);
-    let mode = 'login';   // 'login' or 'signup'
-    let me = null;        // current user or null
-
-    function setMode(m) {
-      mode = m;
-      $('tab-login').classList.toggle('active', m === 'login');
-      $('tab-signup').classList.toggle('active', m === 'signup');
-      $('f-name').classList.toggle('hidden', m === 'login');
-      $('f-name').required = (m === 'signup');
-      $('auth-submit').textContent = (m === 'login') ? 'Sign in' : 'Create account';
-      showMsg('auth-msg', '');
-    }
-    $('tab-login').onclick = () => setMode('login');
-    $('tab-signup').onclick = () => setMode('signup');
-
-    function showMsg(id, text, ok) {
-      $(id).textContent = text;
-      $(id).classList.toggle('ok', !!ok);
-    }
-
-    function myName() {
-      return (me && me.user_metadata && me.user_metadata.name) || (me ? me.email.split('@')[0] : '');
-    }
-
-    function render() {
-      $('auth-box').classList.toggle('hidden', !!me);
-      $('write-box').classList.toggle('hidden', !me);
-      if (me) $('me-name').textContent = myName();
-    }
-
-    $('auth-form').onsubmit = async (e) => {
-      e.preventDefault();
-      const email = $('f-email').value.trim();
-      const password = $('f-pass').value;
-      $('auth-submit').disabled = true;
-      showMsg('auth-msg', '');
-      if (mode === 'signup') {
-        const name = $('f-name').value.trim();
-        const { data, error } = await db.auth.signUp({
-          email, password,
-          options: { data: { name }, emailRedirectTo: location.origin + location.pathname }
-        });
-        if (error) showMsg('auth-msg', error.message);
-        else if (!data.session) showMsg('auth-msg', 'Almost done! Check your email and click the link to confirm.', true);
-      } else {
-        const { error } = await db.auth.signInWithPassword({ email, password });
-        if (error) showMsg('auth-msg', error.message);
-      }
-      $('auth-submit').disabled = false;
-    };
-
-    $('logout-btn').onclick = () => db.auth.signOut();
-
-    $('post-form').onsubmit = async (e) => {
-      e.preventDefault();
-      const content = $('post-text').value.trim();
-      if (!content) return;
-      $('post-submit').disabled = true;
-      const { error } = await db.from('posts').insert({ author: myName(), content });
-      $('post-submit').disabled = false;
-      if (error) { showMsg('post-msg', error.message); return; }
-      $('post-text').value = '';
-      showMsg('post-msg', 'Published!', true);
-      loadFeed();
-    };
-
-    async function deletePost(id) {
-      const { error } = await db.from('posts').delete().eq('id', id);
-      if (error) showMsg('post-msg', error.message);
-      loadFeed();
-    }
-
-    async function loadFeed() {
-      const { data, error } = await db.from('posts')
-        .select('id, user_id, author, content, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100);
-      const feed = $('feed');
-      feed.innerHTML = '';
-      if (error) { feed.textContent = 'Could not load posts: ' + error.message; return; }
-      if (!data.length) { feed.textContent = 'No posts yet. Be the first!'; return; }
-      for (const p of data) {
-        // Build with textContent only, so nobody can inject HTML into the page.
-        const div = document.createElement('div');
-        div.className = 'post';
-        const head = document.createElement('div');
-        head.className = 'post-head';
-        const who = document.createElement('span');
-        who.className = 'post-author';
-        who.textContent = p.author;
-        const right = document.createElement('span');
-        right.textContent = new Date(p.created_at).toLocaleString();
-        if (me && me.id === p.user_id) {
-          const del = document.createElement('button');
-          del.className = 'link-btn';
-          del.textContent = ' · delete';
-          del.onclick = () => deletePost(p.id);
-          right.appendChild(del);
-        }
-        head.append(who, right);
-        const text = document.createElement('p');
-        text.className = 'post-text';
-        text.textContent = p.content;
-        div.append(head, text);
-        feed.appendChild(div);
-      }
-    }
-
-    db.auth.onAuthStateChange((event, session) => {
-      me = session ? session.user : null;
-      render();
-      if (overlay.classList.contains('open')) loadFeed();
-      // After the email confirmation link, open the journal right away.
-      if (event === 'SIGNED_IN' && location.hash.includes('access_token')) {
-        history.replaceState(null, '', location.pathname);
-        overlay.classList.add('open');
-        loadFeed();
-      }
-    });
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>

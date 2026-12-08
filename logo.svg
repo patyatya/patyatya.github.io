@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Patyatya dove: an original line drawing of a dove with an olive branch -->
+  <g stroke="#2f4fa2" stroke-width="3.2">
+    <!-- head, beak and breast -->
+    <path d="M164 46 C158 38 146 37 139 44 C133 50 132 60 128 68"/>
+    <path d="M164 46 L182 49 L165 53"/>
+    <path d="M165 53 C164 70 152 88 132 100 C112 112 86 116 62 110"/>
+    <!-- big raised wing -->
+    <path d="M131 64 C118 40 92 24 58 18 C40 15 26 17 16 22 C34 26 50 34 62 44"/>
+    <path d="M62 44 C46 42 32 45 22 52 C40 54 56 58 70 64"/>
+    <path d="M70 64 C56 66 44 72 36 80 C54 78 72 78 88 80 C104 82 118 76 128 68"/>
+    <!-- tail -->
+    <path d="M62 110 C48 112 34 120 22 132"/>
+    <path d="M70 112 C58 122 50 132 44 146"/>
+    <path d="M84 114 C80 126 78 138 80 150"/>
+    <!-- small second wing line -->
+    <path d="M96 106 C104 98 114 94 124 94"/>
+  </g>
+  <!-- eye -->
+  <circle cx="155" cy="45" r="2.6" fill="#2f4fa2"/>
+  <!-- olive branch -->
+  <g stroke="#3f8f4a" stroke-width="2.4">
+    <path d="M180 50 C188 44 194 36 198 24"/>
+  </g>
+  <g fill="#4fa35a">
+    <path d="M190 40 C184 34 184 26 190 20 C194 27 194 34 190 40 Z"/>
+    <path d="M195 30 C200 24 207 22 213 24 C208 30 201 32 195 30 Z"/>
+    <path d="M186 46 C192 44 200 46 204 52 C197 54 190 52 186 46 Z"/>
+    <path d="M198 22 C196 15 199 9 205 6 C206 13 203 19 198 22 Z"/>
+  </g>
+</svg>
