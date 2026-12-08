@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Send emails about new comments and replies
         env:
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY1 }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.PASS_V }}  # the Gmail app password is stored as PASS_V
         run: python3 bots/notify.py
