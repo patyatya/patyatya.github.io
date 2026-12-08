@@ -891,6 +891,38 @@ function syllables(s) {
 }
 const BURIME_SIZE = 'burime-size';
 
+// Word hints (verse trainer, step 3): a tiny bigram model learned from classic poetry
+// (model/ru.json, model/en.json; built by tools/build_model.py). It runs in the visitor's browser.
+// w = words (most frequent first), s = words that often start a line, n[i] = likely words after w[i].
+const HINT_MODELS = {};
+function hintModel(lang) {
+  if (!HINT_MODELS[lang]) {
+    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=1').then((r) => r.json()).then((m) => {
+      m.index = new Map(m.w.map((w, i) => [w, i]));
+      return m;
+    }).catch(() => null);
+  }
+  return HINT_MODELS[lang];
+}
+// Up to 5 words that may come next and still fit into `room` syllables.
+function wordHints(m, text, room) {
+  const low = text.toLowerCase().replace(/ё/g, 'е');
+  const words = low.match(/[\p{L}'-]+/gu) || [];
+  const typing = /[\p{L}'-]$/u.test(low);                 // in the middle of a word?
+  const prefix = typing ? words[words.length - 1] : '';
+  const prevWord = typing ? words[words.length - 2] : words[words.length - 1];
+  const left = room + (prefix ? syllables(prefix) : 0);  // the word being typed is replaced as a whole
+  const out = [];
+  const add = (i) => {
+    const w = m.w[i];
+    if (out.length < 5 && w !== prefix && w.startsWith(prefix) && !out.includes(w) && syllables(w) <= left && syllables(w) > 0) out.push(w);
+  };
+  if (prevWord === undefined) m.s.forEach(add);           // first word of the line
+  else if (m.index.has(prevWord)) m.n[m.index.get(prevWord)].forEach(add);
+  if (prefix) for (let i = 0; i < m.w.length && out.length < 5; i++) add(i);  // then common words with this beginning
+  return { prefix, words: out };
+}
+
 // Window 2: write your version on four rhymes
 function burimeForm(rhymes, onDone, draftLines) {
   let r = [...rhymes];
@@ -908,8 +940,31 @@ function burimeForm(rhymes, onDone, draftLines) {
       h('span', { class: left === 0 ? 'm-note ok' : 'm-note' },
         left > 0 ? t('{n} left', { n: left }) : left === 0 ? '✓' : t('{n} too many', { n: -left })));
   };
+  // Word hints under the line you are writing; a click puts the word into the line
+  const hintBoxes = [0, 1, 2, 3].map(() => h('div', { class: 'hints' }));
+  const lang = /[а-яё]/i.test(rhymes.join('')) ? 'ru' : 'en';
+  const hints = async (i) => {
+    const m = await hintModel(lang);
+    hintBoxes.forEach((b, j) => { if (j !== i) b.replaceChildren(); });
+    if (!m) return;
+    const room = size - syllables(r[i]) - syllables(inputs[i].value);
+    const { prefix, words } = wordHints(m, inputs[i].value, room);
+    hintBoxes[i].replaceChildren(...words.map((w) => h('button', {
+      type: 'button', class: 'hint',
+      onmousedown: (ev) => ev.preventDefault(),   // keep the focus in the line
+      onclick: () => {
+        const v = inputs[i].value;
+        const base = prefix ? v.slice(0, v.length - prefix.length) : v.replace(/\s*$/, v.trim() ? ' ' : '');
+        inputs[i].value = (base + w + ' ').slice(0, 50);
+        meter(i); hints(i);
+      },
+    }, w)));
+  };
   const paint = () => { tags.forEach((tg, i) => { tg.textContent = r[i]; }); [0, 1, 2, 3].forEach(meter); };
-  inputs.forEach((inp, i) => inp.addEventListener('input', () => meter(i)));
+  inputs.forEach((inp, i) => {
+    inp.addEventListener('input', () => { meter(i); hints(i); });
+    inp.addEventListener('focus', () => hints(i));
+  });
   const sizeSel = h('select', {
     onchange: () => { size = +sizeSel.value; localStorage.setItem(BURIME_SIZE, size); paint(); },
   }, ...[5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => h('option', { value: n }, String(n))));
@@ -919,8 +974,8 @@ function burimeForm(rhymes, onDone, draftLines) {
   const box = h('div', { class: 'burime-form' },
     h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
     h('p', { class: 'rank meter-help' }, h('label', {}, t('Syllables per line: '), sizeSel), ' ',
-      'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓.'),
-    ...inputs.map((inp, i) => h('div', { class: 'burime-line' }, h('div', { class: 'burime-row' }, inp, tags[i]), meters[i])),
+      'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Click a word hint to add it.'),
+    ...inputs.map((inp, i) => h('div', { class: 'burime-line' }, h('div', { class: 'burime-row' }, inp, tags[i]), meters[i], hintBoxes[i])),
     h('div', { class: 'chips' },
       h('button', {
         class: 'btn teal small', type: 'button',

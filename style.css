@@ -411,6 +411,11 @@ a.cover:hover { transform: translateY(-4px) rotate(-1deg); text-decoration: none
 .meter .m-note { margin-left: 8px; letter-spacing: normal; }
 .meter .m-note.ok { color: var(--teal); font-weight: 700; }
 .meter-help select { width: auto; padding: 2px 6px; margin: 0 4px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0 4px; }
+.hints:empty { display: none; }
+.hint { border: 1px solid var(--line); background: var(--plum-soft); color: var(--ink); border-radius: 999px;
+  padding: 1px 10px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.hint:hover { border-color: var(--plum); }
 .burime-item { padding: 14px 0; border-top: 1px solid var(--line); }
 .burime-item:first-child { border-top: none; }
 .burime-item .burime-text { margin: 0 0 6px; }
