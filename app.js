@@ -897,7 +897,7 @@ const BURIME_SIZE = 'burime-size';
 const HINT_MODELS = {};
 function hintModel(lang) {
   if (!HINT_MODELS[lang]) {
-    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=1').then((r) => r.json()).then((m) => {
+    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=2').then((r) => r.json()).then((m) => {
       m.index = new Map(m.w.map((w, i) => [w, i]));
       return m;
     }).catch(() => null);
@@ -907,7 +907,13 @@ function hintModel(lang) {
 // Up to `max` words that may come next and still fit into `room` syllables.
 // First the words that usually follow the previous word; if there are too few (a rare word),
 // the most common words of the language fill the list, so hints never vanish.
-function wordHints(m, text, room, max = 5) {
+// Words in `used` (already in the quatrain) go to the end, so four lines do not get the same hints.
+function wordHints(m, text, room, max = 5, used = new Set()) {
+  const all = wordHintsRaw(m, text, room, max * 4);
+  const fresh = all.words.filter((w) => !used.has(w)), old = all.words.filter((w) => used.has(w));
+  return { prefix: all.prefix, words: fresh.concat(old).slice(0, max) };
+}
+function wordHintsRaw(m, text, room, max) {
   const low = text.toLowerCase().replace(/ё/g, 'е');
   const words = low.match(/[\p{L}'-]+/gu) || [];
   const typing = /[\p{L}'-]$/u.test(low);                 // in the middle of a word?
@@ -929,7 +935,8 @@ function wordHints(m, text, room, max = 5) {
 function burimeForm(rhymes, onDone, draftLines) {
   let r = [...rhymes];
   let size = +localStorage.getItem(BURIME_SIZE) || 8;
-  const inputs = [0, 1, 2, 3].map((i) => h('input', { maxLength: 50, value: draftLines ? draftLines[i] || '' : '', placeholder: t('Line {n}', { n: i + 1 }) }));
+  // no placeholder: the pale word hint is drawn in the empty line instead
+  const inputs = [0, 1, 2, 3].map((i) => h('input', { maxLength: 50, value: draftLines ? draftLines[i] || '' : '', 'aria-label': t('Line {n}', { n: i + 1 }) }));
   const tags = [0, 1, 2, 3].map(() => h('b', { class: 'rhyme' }));
   // Under each line: ● = a syllable you wrote, x = a syllable still to write, ◆ = the rhyme word's syllables
   const meters = [0, 1, 2, 3].map(() => h('div', { class: 'meter' }));
@@ -945,7 +952,7 @@ function burimeForm(rhymes, onDone, draftLines) {
   // Word hints: the most likely word shows inside the line as pale "ghost" text (Tab or → takes it),
   // and the 3 most likely words are buttons under the line.
   const hintBoxes = [0, 1, 2, 3].map(() => h('div', { class: 'hints' }));
-  const ghosts = [0, 1, 2, 3].map(() => h('div', { class: 'ghost', 'aria-hidden': 'true' }));
+  const ghosts = [0, 1, 2, 3].map(() => h('div', { class: 'line-ghost', 'aria-hidden': 'true' }));
   const tails = ['', '', '', ''];
   const last = inputs.map((x) => x.value);               // last accepted text (for the syllable limit)
   const lang = /[а-яё]/i.test(rhymes.join('')) ? 'ru' : 'en';
@@ -957,7 +964,8 @@ function burimeForm(rhymes, onDone, draftLines) {
     if (!m) return;
     const v = inputs[i].value;
     const room = size - syllables(r[i]) - syllables(v);
-    const { prefix, words } = wordHints(m, v, room, 3);
+    const used = new Set(inputs.flatMap((x) => x.value.toLowerCase().replace(/ё/g, 'е').match(/[\p{L}'-]+/gu) || []));
+    const { prefix, words } = wordHints(m, v, room, 3, used);
     const join = (w) => (prefix ? v.slice(0, v.length - prefix.length) : v.replace(/\s*$/, v.trim() ? ' ' : '')) + w + ' ';
     hintBoxes[i].replaceChildren(...words.map((w) => h('button', {
       type: 'button', class: 'hint',
