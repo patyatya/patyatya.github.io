@@ -9,7 +9,7 @@ Environment:
     GEMINI_API_KEY      free Google AI Studio key (secret)
     <persona secrets>   email and password of the bot's Supabase account (secret), names come from the persona file
     GEMINI_MODEL        optional, overrides the model
-    FORCE               optional: "post" or "comment" does that now, ignoring sleep time and chances
+    FORCE               optional: "post", "comment" or "rate" does that now, ignoring sleep time and chances
 """
 import datetime
 import json
@@ -162,6 +162,33 @@ Answer as JSON: {{"comment": "...", "score": 4}}"""
     print(f"commented on work #{wid} and rated it {score}")
 
 
+def rate_some(site, p):
+    """Read 1-3 works by others and only give stars, like a silent reader."""
+    done = {r["work_id"] for r in (site.rest("GET", f"ratings?user_id=eq.{site.uid}&select=work_id") or [])}
+    recent = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&select=id&order=created_at.desc&limit=40") or []
+    candidates = [w["id"] for w in recent if w["id"] not in done]
+    if not candidates:
+        print("nothing new to rate")
+        return
+    picked = random.sample(candidates[:15], min(len(candidates[:15]), random.randint(1, 3)))
+    for wid in picked:
+        w = site.rest("GET", f"works?id=eq.{wid}&select=title,content,profiles!works_user_id_fkey(name)")[0]
+        prompt = f"""{p['persona']}
+
+On the literary website you read this work by another member, {w['profiles']['name']}:
+TITLE: {w['title']}
+TEXT:
+{w['content'][:6000]}
+
+You do not want to comment, only to rate it. Give an honest star score from 1 to 5 by your own taste.
+Use 5 only if you really loved it; most decent works get 3 or 4.
+Answer as JSON: {{"score": 4}}"""
+        score = max(1, min(5, int(gemini(prompt).get("score", 3))))
+        site.rest("POST", "ratings?on_conflict=work_id,user_id", {"work_id": wid, "user_id": site.uid, "score": score},
+                  "resolution=merge-duplicates")
+        print(f"rated work #{wid}: {score}")
+
+
 def main():
     persona_file = sys.argv[1]
     with open(persona_file, encoding="utf-8") as f:
@@ -178,8 +205,9 @@ def main():
     awake = hour >= p["wake_hour"] or hour < p["sleep_hour"]
     do_post = FORCE == "post" or (not FORCE and awake and random.random() < p["post_chance"])
     do_comment = FORCE == "comment" or (not FORCE and awake and random.random() < p["comment_chance"])
-    print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}")
-    if not (do_post or do_comment):
+    do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
+    print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, rate={do_rate}")
+    if not (do_post or do_comment or do_rate):
         return
 
     if not FORCE:
@@ -194,6 +222,8 @@ def main():
         write_work(site, p)
     if do_comment:
         comment_on_something(site, p)
+    if do_rate:
+        rate_some(site, p)
 
 
 if __name__ == "__main__":
