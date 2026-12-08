@@ -83,6 +83,10 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
 .banner small { display: block; opacity: 0.8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .banner b { font-family: var(--serif); font-size: 1rem; }
 .top-mid .banner { width: auto; overflow-wrap: anywhere; }
+/* the middle boxes keep a usable width; the logo text wraps instead */
+.topbar { grid-template-columns: minmax(0, auto) minmax(340px, 1fr) auto; }
+.brand { min-width: 0; }
+.top-mid .banner b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .banner small { font-size: 0.75rem; }
 .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .account { text-align: end; font-size: 0.95rem; white-space: nowrap; }
