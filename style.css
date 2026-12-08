@@ -127,6 +127,18 @@ body, .card, input, textarea, select { transition: background-color 0.3s, color 
 /* Full width switch: no 1260px column, the site fills the screen */
 html[data-wide="1"] .topbar, html[data-wide="1"] .layout, html[data-wide="1"] footer.site { max-width: none; }
 
+/* Word hints in all text fields: a ghost layer over the field (see aiUpdate in app.js) */
+.ai-ghost { position: absolute; z-index: 5; pointer-events: none; overflow: hidden; margin: 0;
+  border-style: solid; border-color: transparent; background: transparent; scrollbar-color: transparent transparent; }
+.ai-ghost[hidden] { display: none; }
+.ai-ghost.one-line { display: flex; align-items: center; white-space: pre; }
+.ai-ghost.one-line > span { flex: 1; min-width: 0; white-space: pre; }
+.ai-ghost .g-typed { color: transparent; }
+.ai-ghost .g-tail { color: var(--muted); opacity: 0.7; }
+/* in full width mode the publishing form stays a readable column in the middle */
+html[data-wide="1"] .form { margin-inline: auto; width: 100%; max-width: 760px; }
+html[data-wide="1"] h2:has(+ form.form) { max-width: 760px; margin-inline: auto; }
+
 /* ---------- Layout ---------- */
 .layout {
   max-width: 1260px;

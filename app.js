@@ -934,12 +934,13 @@ const BURIME_SIZE = 'burime-size';
 // (model/ru.json, en.json, he.json; built by tools/build_model.py). It runs in the visitor's browser.
 // w = words (most frequent first), s = words that often start a line, n[i] = likely words after w[i].
 // t = {'i,j': [...]}: likely words after the pair w[i] w[j] (trigrams). English has two files:
-// en.json looks at 1 previous word, en3.json at 2. Russian and Hebrew files have both; depth 1 just ignores t.
+// en.json looks at 1 previous word, en3.json at 2. ru.json / he.json have both; ru1.json / he1.json are the same
+// without t (smaller, for depth 1).
 const HINT_MODELS = {};
 const HINT_DEPTH = 'hint-depth-';                         // + lang: '1' or '2'
 function hintDepth(lang) { return +(localStorage.getItem(HINT_DEPTH + lang) || (lang === 'en' ? 1 : 2)); }
 function hintModel(lang, depth) {
-  const file = lang === 'en' && depth === 2 ? 'en3' : lang;
+  const file = lang === 'en' ? (depth === 2 ? 'en3' : 'en') : (depth === 2 ? lang : lang + '1');
   if (!HINT_MODELS[file]) {
     HINT_MODELS[file] = fetch('model/' + file + '.json?v=4').then((r) => r.json()).then((m) => {
       m.index = new Map(m.w.map((w, i) => [w, i]));
@@ -1658,6 +1659,72 @@ async function loadBanner() {
   clearInterval(bannerTimer);
   bannerTimer = setInterval(draw, 6000);
 }
+
+// ---------- word hints in every text field ----------
+// The pale "ghost" word of the bouts-rimés trainer, in all other text fields too (titles, texts, comments...).
+// Always the small model (1 previous word), loaded only when someone types. Tab or → (← in Hebrew) takes it.
+// The bouts-rimés forms (.burime-form) have their own hints, so they are skipped: never two ghosts on one line.
+const AI_SKIP = new Set(['password', 'email', 'number', 'url', 'tel', 'date', 'checkbox', 'radio', 'file', 'hidden', 'submit', 'button', 'range', 'color']);
+const AI_STYLE = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textAlign', 'textIndent',
+  'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+  'boxSizing', 'direction', 'tabSize', 'whiteSpace', 'overflowWrap', 'wordBreak'];
+const aiGhost = h('div', { class: 'ai-ghost', 'aria-hidden': 'true', hidden: true });
+document.body.append(aiGhost);
+let aiEl = null, aiTail = '';
+function textLang(s) { return /[\u0590-\u05FF]/.test(s) ? 'he' : /[а-яё]/i.test(s) ? 'ru' : /[a-z]/i.test(s) ? 'en' : LANG; }
+function aiField(el) {
+  return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !AI_SKIP.has(el.type)))
+    && !el.readOnly && !el.disabled && !el.closest('.burime-form, [data-nohint]');
+}
+function aiHide() { aiGhost.hidden = true; aiTail = ''; }
+async function aiUpdate(el) {
+  aiEl = el;
+  const v = el.value, area = el.tagName === 'TEXTAREA';
+  // only with the cursor at the very end of a non-empty field, and (one-line fields) when the text is not scrolled
+  if (document.activeElement !== el || el.selectionStart !== v.length || el.selectionEnd !== v.length || !v.trim()
+      || (!area && el.scrollWidth > el.clientWidth)) { aiHide(); return; }
+  const line = v.slice(v.lastIndexOf('\n') + 1);
+  const m = await hintModel(textLang(v.slice(-300)), 1);
+  if (aiEl !== el || el.value !== v || document.activeElement !== el) return;   // the text changed meanwhile
+  if (!m) { aiHide(); return; }
+  const { words, prefix } = wordHints(m, line, 99, 1, new Set(), wordCount, 1);
+  const w = words[0];
+  if (!w) { aiHide(); return; }
+  const before = prefix ? line.slice(0, line.length - prefix.length) : line;
+  const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);    // a capital letter at a line or sentence start
+  const word = cap && !prefix ? w[0].toUpperCase() + w.slice(1) : w;
+  aiTail = prefix ? word.slice(prefix.length) : (/\s$/.test(v) ? '' : ' ') + word;
+  if (el.maxLength > 0 && v.length + aiTail.length + 1 > el.maxLength) { aiHide(); return; }
+  // the ghost lies exactly over the field: same font and padding; the typed text is invisible, only the tail shows
+  const cs = getComputedStyle(el), r = el.getBoundingClientRect(), g = aiGhost.style;
+  AI_STYLE.forEach((k) => { g[k] = cs[k]; });
+  g.left = r.left + scrollX + 'px'; g.top = r.top + scrollY + 'px'; g.width = r.width + 'px'; g.height = r.height + 'px';
+  g.overflowY = area && el.scrollHeight > el.clientHeight ? 'scroll' : 'hidden';
+  aiGhost.classList.toggle('one-line', !area);
+  const typed = h('span', { class: 'g-typed' }), tail = h('span', { class: 'g-tail' }), inner = h('span', {}, typed, tail);
+  typed.textContent = v; tail.textContent = aiTail;    // raw text, not passed through the translator
+  aiGhost.replaceChildren(inner);
+  aiGhost.hidden = false;
+  aiGhost.scrollTop = el.scrollTop;
+}
+document.addEventListener('focusin', (e) => { if (aiField(e.target)) aiUpdate(e.target); });
+document.addEventListener('focusout', (e) => { if (e.target === aiEl) aiHide(); });
+document.addEventListener('input', (e) => { if (aiField(e.target)) aiUpdate(e.target); });
+document.addEventListener('click', (e) => { if (aiField(e.target)) aiUpdate(e.target); });
+document.addEventListener('keyup', (e) => { if (aiField(e.target) && /^(Arrow|Home|End|Page)/.test(e.key)) aiUpdate(e.target); });
+document.addEventListener('scroll', (e) => { if (e.target === aiEl) aiGhost.scrollTop = aiEl.scrollTop; }, true);
+window.addEventListener('resize', aiHide);
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (el !== aiEl || !aiTail || aiGhost.hidden || el.selectionStart !== el.value.length) return;
+  const forward = getComputedStyle(el).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  if ((e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) || e.key === forward) {
+    e.preventDefault();
+    const n = el.value.length;
+    el.setRangeText(aiTail + ' ', n, n, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
 
 // ---------- intro ----------
 const intro = $('intro');
