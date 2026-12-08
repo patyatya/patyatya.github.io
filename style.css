@@ -411,6 +411,15 @@ a.cover:hover { transform: translateY(-4px) rotate(-1deg); text-decoration: none
 .meter .m-note { margin-left: 8px; letter-spacing: normal; }
 .meter .m-note.ok { color: var(--teal); font-weight: 700; }
 .meter-help select { width: auto; padding: 2px 6px; margin: 0 4px; }
+/* ghost hint: a layer over the line with the same font and padding; typed text invisible, the hint pale */
+.ghost-wrap { position: relative; flex: 1; min-width: 0; }
+.ghost-wrap input { width: 100%; }
+.ghost { position: absolute; inset: 0; padding: 10px 12px; border: 1px solid transparent; font: inherit;
+  white-space: pre; overflow: hidden; pointer-events: none; }
+.ghost .g-typed { color: transparent; }
+.ghost .g-tail { color: var(--muted); opacity: 0.75; }
+.meter.full { animation: meter-full 0.5s; }
+@keyframes meter-full { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0 4px; }
 .hints:empty { display: none; }
 .hint { border: 1px solid var(--line); background: var(--plum-soft); color: var(--ink); border-radius: 999px;
