@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Patyatya</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script>
     // Night mode: set the theme before the page is drawn, so there is no white flash.
     // Saved choice first; otherwise follow the system setting.
@@ -54,8 +54,9 @@
       function paint() {
         var dark = document.documentElement.dataset.theme === 'dark';
         btn.innerHTML = dark ? MOON : SUN;
-        var ru = localStorage.getItem('lang') === 'ru';
-        btn.title = dark ? (ru ? 'Дневной режим' : 'Day mode') : (ru ? 'Ночной режим' : 'Night mode');
+        var lang = localStorage.getItem('lang');
+        var titles = { ru: ['Дневной режим', 'Ночной режим'], he: ['מצב יום', 'מצב לילה'] }[lang] || ['Day mode', 'Night mode'];
+        btn.title = dark ? titles[0] : titles[1];
       }
       btn.onclick = function () {
         var dark = document.documentElement.dataset.theme !== 'dark';
@@ -116,7 +117,8 @@
   <footer class="site">© 2026 Patyatya · a small literary club · <a href="#/about">How ratings work</a></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="i18n.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="i18n_he.js?v=22"></script>
+  <script src="i18n.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

@@ -3,8 +3,10 @@
 // Exact phrases are translated automatically by h(); phrases with numbers or names use t('... {x} ...', { x }).
 // Changing the language saves the choice and reloads the page.
 
-const LANG = localStorage.getItem('lang') === 'ru' ? 'ru' : 'en';
-const LOCALE = LANG === 'ru' ? 'ru-RU' : 'en-GB';
+const LANG = ['ru', 'he'].includes(localStorage.getItem('lang')) ? localStorage.getItem('lang') : 'en';
+const LOCALE = { ru: 'ru-RU', he: 'he-IL' }[LANG] || 'en-GB';
+// Hebrew is written right to left: the browser mirrors the layout (CSS uses logical sides: inline-start/end)
+document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr';
 
 const RU = {
   // ---- common ----
@@ -270,6 +272,7 @@ const RU = {
   '✍ Add your version': '✍ Добавить свою версию', 'Sign in to add new rhymes': 'Войдите, чтобы добавить рифмы',
   'New rhymes are for authors: publish at least one work first.': 'Новые рифмы могут добавлять авторы: сначала опубликуйте хотя бы одну работу.',
   '➕ New rhymes': '➕ Новые рифмы', '🎲 Choose rhymes': '🎲 Выбрать рифмы', 'End game': 'Завершить игру',
+  'Tab or ← takes the pale word, or click a hint below.': 'Tab или ← вставляет бледное слово; можно и нажать на подсказку внизу.',
   '{n} left': 'осталось {n}', '{n} too many': 'лишних: {n}', 'Syllables per line: ': 'Слогов в строке: ',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.':
     'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Постарайтесь, чтобы у каждой строки был ✓. Tab или → вставляет бледное слово; можно и нажать на подсказку внизу.',
@@ -326,9 +329,13 @@ const RU_ABOUT = {
   faith: 'о вере', war: 'о войне', fantasy: 'фантастика', childhood: 'о детстве', humor: 'юмор',
 };
 
+// The dictionary of the chosen language (HE comes from i18n_he.js, loaded before this file)
+const DICT = LANG === 'ru' ? RU : LANG === 'he' && typeof HE !== 'undefined' ? HE : null;
+const PATTERNS = LANG === 'ru' ? RU_PATTERNS : LANG === 'he' && typeof HE_PATTERNS !== 'undefined' ? HE_PATTERNS : [];
+
 function t(s, vars) {
-  let r = LANG === 'ru' && Object.prototype.hasOwnProperty.call(RU, s) ? RU[s] : s;
-  if (LANG === 'ru' && r === s) for (const [re, rep] of RU_PATTERNS) if (re.test(s)) { r = s.replace(re, rep); break; }
+  let r = DICT && Object.prototype.hasOwnProperty.call(DICT, s) ? DICT[s] : s;
+  if (DICT && r === s) for (const [re, rep] of PATTERNS) if (re.test(s)) { r = s.replace(re, rep); break; }
   if (vars) r = r.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return r;
 }
@@ -339,13 +346,17 @@ function plural(n, word) {
     const a = Math.abs(n) % 100, b = a % 10;
     return n + ' ' + (a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b >= 2 && b <= 4 ? f[1] : f[2]);
   }
+  if (LANG === 'he' && typeof HE_PLURAL !== 'undefined' && HE_PLURAL[word]) {
+    return n + ' ' + HE_PLURAL[word][n === 1 ? 0 : 1];
+  }
   return n + ' ' + word + (n === 1 ? '' : 's');
 }
 
 // "about love" (chips) / "About love" (topic filter)
 function aboutTopic(key, englishName, capital) {
-  if (LANG === 'ru') {
-    const s = RU_ABOUT[key] || englishName;
+  const about = LANG === 'ru' ? RU_ABOUT : LANG === 'he' && typeof HE_ABOUT !== 'undefined' ? HE_ABOUT : null;
+  if (about) {
+    const s = about[key] || englishName;
     return capital ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   }
   return (capital ? 'About ' : 'about ') + englishName.toLowerCase();
@@ -354,16 +365,16 @@ function aboutTopic(key, englishName, capital) {
 // Translate the fixed text of index.html (everything except the parts app.js draws)
 function translateStatic() {
   document.documentElement.lang = LANG;
-  if (LANG !== 'ru') return;
+  if (!DICT) return;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const n of nodes) {
     if (n.parentElement && n.parentElement.closest('#view, script')) continue;
     const s = n.nodeValue.trim();
-    if (s && RU[s]) n.nodeValue = n.nodeValue.replace(s, RU[s]);
+    if (s && DICT[s]) n.nodeValue = n.nodeValue.replace(s, DICT[s]);
   }
-  document.querySelectorAll('[title]').forEach((el) => { if (RU[el.title]) el.title = RU[el.title]; });
+  document.querySelectorAll('[title]').forEach((el) => { if (DICT[el.title]) el.title = DICT[el.title]; });
 }
 
 // The language button: a globe with "EN"/"RU"; a small menu opens under it
@@ -380,7 +391,7 @@ function drawLangMenu() {
   const menu = document.createElement('div');
   menu.className = 'lang-menu';
   menu.hidden = true;
-  for (const [code, label] of [['en', 'English'], ['ru', 'Русский']]) {
+  for (const [code, label] of [['en', 'English'], ['ru', 'Русский'], ['he', 'עברית']]) {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = code === LANG ? 'on' : '';
