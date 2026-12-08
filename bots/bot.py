@@ -33,12 +33,14 @@ def http(method, url, body=None, headers=None):
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=180) as r:
             text = r.read().decode("utf-8")
             return json.loads(text) if text else None
     except urllib.error.HTTPError as e:
         # The URL never contains secrets (keys go in headers), so it is safe to print.
         raise RuntimeError(f"{method} {url.split('?')[0]} -> {e.code}: {e.read().decode('utf-8', 'replace')[:400]}")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise RuntimeError(f"{method} {url.split('?')[0]} -> network error: {e}")
 
 
 class Site:
