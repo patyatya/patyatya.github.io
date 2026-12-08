@@ -335,7 +335,7 @@ async function refreshBounties() {
 function bountyChip(workId, link = true) {
   const b = BOUNTIES.get(workId);
   if (!b) return null;
-  const text = t('💰 {n} 🪶 for a review', { n: b.reward });
+  const text = t('{n} 🪶 for a review', { n: b.reward });
   const left = t('{left} left', { left: plural(Math.floor(b.remaining / b.reward), 'paid review') });
   return link ? h('a', { class: 'genre bounty', href: '#/reviews', title: left }, text)
     : h('span', { class: 'genre bounty' }, text + ' · ' + left);
@@ -432,7 +432,7 @@ async function workPage(id) {
     const msg = h('span', { class: 'msg' });
     if (mine && b) {
       bountyBox.replaceChildren(
-        h('b', {}, t('💰 Reward: {n} 🪶 per review', { n: b.reward })),
+        h('b', {}, t('Reward: {n} 🪶 per review', { n: b.reward })),
         h('span', {}, t(' · {q} 🪶 frozen, {left} left ', { q: b.remaining, left: plural(Math.floor(b.remaining / b.reward), 'review') })),
         h('button', {
           class: 'linkbtn danger',
@@ -452,7 +452,7 @@ async function workPage(id) {
       const upd = () => { total.textContent = (Number(reward.value) || 0) * (Number(count.value) || 0); };
       reward.oninput = upd; count.oninput = upd;
       bountyBox.replaceChildren(
-        h('b', {}, '💰 Add a reward for reviews: '), reward, h('span', {}, ' 🪶 for each of '), count,
+        h('b', {}, 'Add a reward for reviews: '), reward, h('span', {}, ' 🪶 for each of '), count,
         h('span', {}, ' reviews = '), total, h('span', {}, ' 🪶 '),
         h('button', {
           class: 'btn teal small',
@@ -697,10 +697,10 @@ async function writePage(editId) {
   reward.oninput = () => { if (Number(reward.value) > 0) asks.checked = true; };
   asks.addEventListener('change', () => { if (!asks.checked) reward.value = ''; });
   const rewardLine = active
-    ? h('p', { class: 'reward-line rank' }, t('💰 Reward: {n} 🪶 per review', { n: active.reward }),
+    ? h('p', { class: 'reward-line rank' }, t('Reward: {n} 🪶 per review', { n: active.reward }),
         t(' · {q} 🪶 frozen, {left} left ', { q: active.remaining, left: plural(Math.floor(active.remaining / active.reward), 'review') }),
         '· change it on the work page.')
-    : h('div', { class: 'reward-line' }, h('span', {}, '💰 Reward for the review (optional): '), reward, h('span', {}, ' 🪶'),
+    : h('div', { class: 'reward-line' }, h('span', {}, 'Reward for the review (optional): '), reward, h('span', {}, ' 🪶'),
         h('p', { class: 'rank' }, 'The first reader who writes a review of 40+ characters gets these quills. Until then they are frozen; you can cancel on the work page.'));
 
   // Contest of the month: only for new works, one entry per author per month
@@ -1264,7 +1264,7 @@ async function walletPage() {
         h('li', {}, '+200 · be the commentator of the week (see “Contests”)'),
         h('li', {}, '+a gift · other members can give you quills'),
         h('li', {}, '+5 / +3 / +100 · play bouts-rimés (see “Bouts-rimés”)'),
-        h('li', {}, '+the reward · review a work marked 💰 (see “Reviews wanted”)'))),
+        h('li', {}, '+the reward · review a work marked (see “Reviews wanted”)'))),
     h('div', { class: 'box plum' }, h('h4', {}, 'Spend quills'),
       h('ul', {},
         h('li', {}, '30 · announce your work on the main page for 24 hours'),
@@ -1328,7 +1328,7 @@ async function reviewsPage() {
   data.sort((a, b) => pay(b) - pay(a)); // stable: inside one price, fewest comments first
   show(
     h('h2', {}, '✍ Reviews wanted'),
-    h('p', { class: 'rank' }, 'These authors ask readers for honest reviews. Works marked 💰 pay quills for a review of 40+ characters, ' +
+    h('p', { class: 'rank' }, 'These authors ask readers for honest reviews. Works marked pay quills for a review of 40+ characters, ' +
       'and the best pay comes first. Then the works with the fewest comments. ' +
       'To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.'),
     data.length ? h('div', {}, ...data.map(workRow)) : h('p', { class: 'empty' }, 'Nobody asks for reviews right now.'));
@@ -1592,7 +1592,7 @@ async function loadSidebars() {
   if (asks) asks.sort((a, b) => pay(b) - pay(a));
   $('side-asks').replaceChildren(...(asks && asks.length ? asks.slice(0, 4).map((w) =>
     h('li', {}, h('a', { href: '#/work/' + w.id }, w.title),
-      h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments + (pay(w) ? ' · 💰 ' + pay(w) + ' 🪶' : '')))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
+      h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments + (pay(w) ? ' · ' + pay(w) + ' 🪶' : '')))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
   $('side-cols').replaceChildren(...(cols && cols.length ? cols.map((c) =>
     h('li', {}, h('a', { href: '#/collection/' + c.id }, c.title), h('span', { class: 'sub' }, c.profiles ? c.profiles.name : ''))) : [h('li', { class: 'sub' }, 'No collections yet')]));
   if (theme) $('side-contest').textContent = t(theme.title);

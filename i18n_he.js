@@ -61,7 +61,7 @@ const HE = {
   'Newest': 'החדשים ביותר', 'Top rated': 'המדורגים ביותר', 'Most discussed': 'המדוברים ביותר', 'All genres': 'כל הסוגות',
   'No publications here yet.': 'עדיין אין כאן פרסומים.', 'Publish the first one': 'פרסמו את הראשון',
   '🏆 Contest entry': '🏆 בתחרות', '✍ Asks for reviews': '✍ מבקש ביקורות', 'Not rated yet': 'עדיין ללא דירוג',
-  '💰 {n} 🪶 for a review': '💰 {n} 🪶 לביקורת', '{left} left': 'נותרו: {left}',
+  '{n} 🪶 for a review': '{n} 🪶 לביקורת', '{left} left': 'נותרו: {left}',
 
   // ---- one work ----
   'This work does not exist (maybe it was deleted).': 'היצירה הזאת לא קיימת (אולי היא נמחקה).',
@@ -69,10 +69,10 @@ const HE = {
   'You cannot rate your own work': 'אי אפשר לדרג יצירה שלכם', '{i} of 5': '{i} מתוך 5',
   'Thank you!': 'תודה!', 'Your rating: ': 'הדירוג שלכם: ',
   '✍ Stop asking for reviews': '✍ להפסיק לבקש ביקורות', '✍ Ask for reviews': '✍ לבקש ביקורות',
-  'Paid reviewers: ': 'קיבלו תגמול: ', '💰 Reward: {n} 🪶 per review': '💰 תגמול: {n} 🪶 לביקורת',
+  'Paid reviewers: ': 'קיבלו תגמול: ', 'Reward: {n} 🪶 per review': 'תגמול: {n} 🪶 לביקורת',
   ' · {q} 🪶 frozen, {left} left ': ' · {q} 🪶 מוקפאות, נותרו: {left} ',
   '{n} 🪶 returned to you': '{n} 🪶 חזרו אליכם', 'Cancel and get the rest back': 'ביטול והחזרת היתרה',
-  '💰 Add a reward for reviews: ': '💰 הוספת תגמול על ביקורות: ', ' 🪶 for each of ': ' 🪶 לכל אחת מתוך ', ' reviews = ': ' ביקורות = ',
+  'Add a reward for reviews: ': 'הוספת תגמול על ביקורות: ', ' 🪶 for each of ': ' 🪶 לכל אחת מתוך ', ' reviews = ': ' ביקורות = ',
   'Offer': 'להציע',
   'The quills are frozen now. Each reader gets the reward once, for a review of 40+ characters. You can cancel any time and get the rest back.':
     'הנוצות מוקפאות מיד. כל קורא מקבל את התגמול פעם אחת, על ביקורת של 40 תווים ומעלה. אפשר לבטל בכל רגע ולקבל בחזרה את היתרה.',
@@ -110,7 +110,7 @@ const HE = {
   '🏆 You already entered the contest “{t}” this month.': '🏆 החודש כבר השתתפתם בתחרות “{t}”.',
   '🏆 Submit to the contest of the month: “{t}”': '🏆 הגשה לתחרות החודש: “{t}”',
   ' One entry per author per month.': ' יצירה אחת לכל כותב בחודש.',
-  '💰 Reward for the review (optional): ': '💰 תגמול על ביקורת (לא חובה): ',
+  'Reward for the review (optional): ': 'תגמול על ביקורת (לא חובה): ',
   'The first reader who writes a review of 40+ characters gets these quills. Until then they are frozen; you can cancel on the work page.': 'הנוצות יינתנו לקורא הראשון שיכתוב ביקורת של יותר מ-40 תווים. עד אז הן מוקפאות; אפשר לבטל בעמוד היצירה.', '· change it on the work page.': '· אפשר לשנות בעמוד היצירה.',
   'The work is saved, but the review quills were not offered: {e}': 'היצירה נשמרה, אבל הנוצות לביקורות לא הוצעו: {e}',
   'Save changes': 'שמירת השינויים', 'Publish': 'פרסום', 'Edit work': 'עריכת יצירה',
@@ -143,7 +143,7 @@ const HE = {
   '+100 · win a contest of the month': '+100 · זכייה בתחרות החודש',
   '+200 · be the commentator of the week (see “Contests”)': '+200 · להיות המגיב של השבוע (ראו “תחרויות”)',
   '+a gift · other members can give you quills': '+מתנה · חברים אחרים יכולים להעניק לכם נוצות',
-  '+the reward · review a work marked 💰 (see “Reviews wanted”)': '+התגמול · ביקורת על יצירה המסומנת ב-💰 (ראו “מחכים לביקורות”)',
+  '+the reward · review a work marked (see “Reviews wanted”)': '+התגמול · ביקורת על יצירה המסומנת ב-(ראו “מחכים לביקורות”)',
   '30 · announce your work on the main page for 24 hours': '30 · קידום היצירה שלכם בעמוד הראשי למשך 24 שעות',
   'any price · pay readers for reviews of your work (open the work, “Pay for reviews”)': 'כל מחיר · תשלום לקוראים על ביקורות ליצירה שלכם (פתחו את היצירה, “תשלום על ביקורות”)',
   'any amount · give quills to another member (open their page, “Give quills”)': 'כל סכום · להעניק נוצות לחבר אחר (פתחו את העמוד שלו, “להעניק נוצות”)',
@@ -162,8 +162,8 @@ const HE = {
 
   // ---- reviews wanted ----
   '✍ Reviews wanted': '✍ מחכים לביקורות',
-  'These authors ask readers for honest reviews. Works marked 💰 pay quills for a review of 40+ characters, and the best pay comes first. Then the works with the fewest comments. To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.':
-    'הכותבים האלה מבקשים מהקוראים ביקורות כנות. יצירות המסומנות ב-💰 משלמות נוצות על ביקורת של 40 תווים ומעלה, והמשלמות הכי הרבה מופיעות ראשונות. אחריהן באות היצירות עם הכי מעט תגובות. כדי לבקש ביקורות בעצמכם, פתחו את היצירה שלכם: לחצו על “לבקש ביקורות” בחינם, או הציעו נוצות ב-“תשלום על ביקורות”.',
+  'These authors ask readers for honest reviews. Works marked pay quills for a review of 40+ characters, and the best pay comes first. Then the works with the fewest comments. To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.':
+    'הכותבים האלה מבקשים מהקוראים ביקורות כנות. יצירות המסומנות ב-משלמות נוצות על ביקורת של 40 תווים ומעלה, והמשלמות הכי הרבה מופיעות ראשונות. אחריהן באות היצירות עם הכי מעט תגובות. כדי לבקש ביקורות בעצמכם, פתחו את היצירה שלכם: לחצו על “לבקש ביקורות” בחינם, או הציעו נוצות ב-“תשלום על ביקורות”.',
   'Nobody asks for reviews right now.': 'כרגע אף אחד לא מבקש ביקורות.',
 
   // ---- collections ----

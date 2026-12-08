@@ -70,7 +70,7 @@ const RU = {
   'Newest': 'Новые', 'Top rated': 'Лучшие по оценкам', 'Most discussed': 'Самые обсуждаемые', 'All genres': 'Все жанры',
   'No publications here yet.': 'Здесь пока нет публикаций.', 'Publish the first one': 'Опубликуйте первую',
   '🏆 Contest entry': '🏆 На конкурсе', '✍ Asks for reviews': '✍ Просит отзывов', 'Not rated yet': 'Ещё без оценок',
-  '💰 {n} 🪶 for a review': '💰 {n} 🪶 за отзыв', '{left} left': 'осталось: {left}',
+  '{n} 🪶 for a review': '{n} 🪶 за отзыв', '{left} left': 'осталось: {left}',
 
   // ---- one work ----
   'This work does not exist (maybe it was deleted).': 'Такой работы нет (возможно, её удалили).',
@@ -78,10 +78,10 @@ const RU = {
   'You cannot rate your own work': 'Свою работу оценить нельзя', '{i} of 5': '{i} из 5',
   'Thank you!': 'Спасибо!', 'Your rating: ': 'Ваша оценка: ',
   '✍ Stop asking for reviews': '✍ Больше не просить отзывов', '✍ Ask for reviews': '✍ Попросить отзывов',
-  'Paid reviewers: ': 'Получили награду: ', '💰 Reward: {n} 🪶 per review': '💰 Вознаграждение: {n} 🪶 за отзыв',
+  'Paid reviewers: ': 'Получили награду: ', 'Reward: {n} 🪶 per review': 'Вознаграждение: {n} 🪶 за отзыв',
   ' · {q} 🪶 frozen, {left} left ': ' · заморожено {q} 🪶, осталось: {left} ',
   '{n} 🪶 returned to you': '{n} 🪶 вернулись к вам', 'Cancel and get the rest back': 'Отменить и вернуть остаток',
-  '💰 Add a reward for reviews: ': '💰 Добавить вознаграждение за отзывы: ', ' 🪶 for each of ': ' 🪶 за каждый из ', ' reviews = ': ' отзывов = ',
+  'Add a reward for reviews: ': 'Добавить вознаграждение за отзывы: ', ' 🪶 for each of ': ' 🪶 за каждый из ', ' reviews = ': ' отзывов = ',
   'Offer': 'Предложить',
   'The quills are frozen now. Each reader gets the reward once, for a review of 40+ characters. You can cancel any time and get the rest back.':
     'Тубрики замораживаются сразу. Каждый читатель получает награду один раз, за отзыв от 40 символов. Отменить можно в любой момент, остаток вернётся.',
@@ -119,7 +119,7 @@ const RU = {
   '🏆 You already entered the contest “{t}” this month.': '🏆 В этом месяце вы уже участвуете в конкурсе «{t}».',
   '🏆 Submit to the contest of the month: “{t}”': '🏆 Отправить на конкурс месяца: «{t}»',
   ' One entry per author per month.': ' Одна работа от автора в месяц.',
-  '💰 Reward for the review (optional): ': '💰 Вознаграждение за отзыв (по желанию): ',
+  'Reward for the review (optional): ': 'Вознаграждение за отзыв (по желанию): ',
   'The first reader who writes a review of 40+ characters gets these quills. Until then they are frozen; you can cancel on the work page.': 'Тубрики получит первый читатель, который напишет отзыв длиннее 40 символов. До этого они заморожены; отменить можно на странице работы.', '· change it on the work page.': '· изменить можно на странице работы.',
   'The work is saved, but the review quills were not offered: {e}': 'Работа сохранена, но тубрики за отзывы не назначены: {e}',
   'Save changes': 'Сохранить изменения', 'Publish': 'Опубликовать', 'Edit work': 'Редактирование работы',
@@ -152,7 +152,7 @@ const RU = {
   '+100 · win a contest of the month': '+100 · победить в конкурсе месяца',
   '+200 · be the commentator of the week (see “Contests”)': '+200 · стать комментатором недели (см. «Конкурсы»)',
   '+a gift · other members can give you quills': '+подарок · другие участники могут дарить вам тубрики',
-  '+the reward · review a work marked 💰 (see “Reviews wanted”)': '+награда · отзыв на работу с пометкой 💰 (см. «Ждут отзывов»)',
+  '+the reward · review a work marked (see “Reviews wanted”)': '+награда · отзыв на работу с пометкой (см. «Ждут отзывов»)',
   '30 · announce your work on the main page for 24 hours': '30 · анонс вашей работы на главной на 24 часа',
   'any price · pay readers for reviews of your work (open the work, “Pay for reviews”)': 'любая цена · заплатить читателям за отзывы (откройте работу, «Заплатить за отзывы»)',
   'any amount · give quills to another member (open their page, “Give quills”)': 'любая сумма · подарить тубрики другому участнику (откройте его страницу, «Подарить тубрики»)',
@@ -171,8 +171,8 @@ const RU = {
 
   // ---- reviews wanted ----
   '✍ Reviews wanted': '✍ Ждут отзывов',
-  'These authors ask readers for honest reviews. Works marked 💰 pay quills for a review of 40+ characters, and the best pay comes first. Then the works with the fewest comments. To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.':
-    'Эти авторы просят читателей о честных отзывах. Работы с пометкой 💰 платят тубрики за отзыв от 40 символов, и самые щедрые стоят выше. Дальше идут работы с наименьшим числом комментариев. Чтобы попросить отзывов самому, откройте свою работу: нажмите «Попросить отзывов» бесплатно или предложите тубрики в «Заплатить за отзывы».',
+  'These authors ask readers for honest reviews. Works marked pay quills for a review of 40+ characters, and the best pay comes first. Then the works with the fewest comments. To ask for reviews yourself, open your work: click “Ask for reviews” for free, or offer quills under “Pay for reviews”.':
+    'Эти авторы просят читателей о честных отзывах. Работы с пометкой платят тубрики за отзыв от 40 символов, и самые щедрые стоят выше. Дальше идут работы с наименьшим числом комментариев. Чтобы попросить отзывов самому, откройте свою работу: нажмите «Попросить отзывов» бесплатно или предложите тубрики в «Заплатить за отзывы».',
   'Nobody asks for reviews right now.': 'Сейчас никто не просит отзывов.',
 
   // ---- collections ----
