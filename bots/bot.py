@@ -22,7 +22,8 @@ import urllib.request
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://twdbiqkuwovagpryannr.supabase.co")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "sb_publishable_fNV3sWNhvX86r2RxiLUhVQ_ax1tFuK7")
-MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"] if m]
+MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-flash-lite-latest",
+                       "gemini-3.5-flash-lite", "gemini-3.8-flash"] if m]
 FORCE = (os.environ.get("FORCE") or "").strip().lower()
 MOSCOW = datetime.timezone(datetime.timedelta(hours=3))
 
@@ -64,17 +65,21 @@ def gemini(prompt):
     }
     key = os.environ["GEMINI_API_KEY"]
     last = None
-    for model in MODELS:
-        try:
-            r = http("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                     body, {"x-goog-api-key": key})
-            parts = r["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-            print(f"model: {model}")
-            return json.loads(text)
-        except (RuntimeError, KeyError, IndexError, json.JSONDecodeError) as e:
-            print(f"model {model} failed: {e}")
-            last = e
+    for attempt in range(3):          # busy models (503/429) often work a minute later
+        for model in MODELS:
+            try:
+                r = http("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                         body, {"x-goog-api-key": key})
+                parts = r["candidates"][0]["content"]["parts"]
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                print(f"model: {model}")
+                return json.loads(text)
+            except (RuntimeError, KeyError, IndexError, json.JSONDecodeError) as e:
+                print(f"model {model} failed: {str(e)[:200]}")
+                last = e
+        if attempt < 2:
+            print("all models busy or failed, waiting 60 s")
+            time.sleep(60)
     raise RuntimeError(f"all models failed: {last}")
 
 
