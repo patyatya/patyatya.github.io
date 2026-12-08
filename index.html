@@ -6,6 +6,15 @@
   <title>Patyatya</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Night mode: set the theme before the page is drawn, so there is no white flash.
+    // Saved choice first; otherwise follow the system setting.
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      if (dark) document.documentElement.dataset.theme = 'dark';
+    })();
+  </script>
 </head>
 <body>
   <!-- Intro: the swinging Patyatya button -->
@@ -29,8 +38,30 @@
       <small id="banner-label">Publication</small>
       <b id="banner-text">Welcome to Patyatya</b>
     </div>
-    <div class="account" id="account"></div>
+    <div class="top-right">
+      <div class="account" id="account"></div>
+      <button class="theme-btn" id="theme-btn" type="button" title="Night mode"></button>
+    </div>
   </header>
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-btn');
+      function paint() {
+        var dark = document.documentElement.dataset.theme === 'dark';
+        btn.textContent = dark ? '🌙' : '☀️';
+        btn.title = dark ? 'Day mode' : 'Night mode';
+      }
+      btn.onclick = function () {
+        var dark = document.documentElement.dataset.theme !== 'dark';
+        if (dark) document.documentElement.dataset.theme = 'dark';
+        else delete document.documentElement.dataset.theme;
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+        btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+        paint();
+      };
+      paint();
+    })();
+  </script>
 
   <div class="layout">
     <aside class="left">
