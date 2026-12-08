@@ -97,6 +97,49 @@ def sync_profile(site, p):
               {"name": p["name"], "bio": p["bio"], "city": p["city"], "birth_year": p["birth_year"]})
 
 
+def standing(site):
+    """Where am I in the authors' rating, who is right above me, how many quills do I have."""
+    board = site.rest("GET", "author_stats?select=id,name,fame,n_works&order=fame.desc,n_works.desc") or []
+    ids = [a["id"] for a in board]
+    i = ids.index(site.uid) if site.uid in ids else len(board)
+    mine = board[i] if i < len(board) else {"fame": 0}
+    return {
+        "rank": i + 1, "total": len(board), "fame": mine["fame"],
+        "above": board[i - 1] if i > 0 else None,
+        "balance": site.rest("POST", "rpc/quill_balance", {"uid": site.uid}) or 0,
+    }
+
+
+def ambition(st):
+    """The persona's motivation: climb the rating, but fairly."""
+    if st["rank"] == 1:
+        goal = (f"You are #1 of {st['total']} in the authors' rating of this website ({st['fame']} fame points) "
+                f"and you badly want to stay on top.")
+    else:
+        a = st["above"]
+        goal = (f"You are #{st['rank']} of {st['total']} in the authors' rating of this website with {st['fame']} "
+                f"fame points. Right above you is {a['name']} with {a['fame']}. You really want to climb higher.")
+    return (goal + " Fame grows with the stars and comments your works receive, so you want readers to love and "
+            "discuss your texts: you put real effort into every line and write things people want to answer. "
+            "But you are honest and proud: you never rate other people unfairly to get ahead.")
+
+
+def announce_best(site, p):
+    """Spend 30 quills to put one of your best recent works on the main page for 24 hours."""
+    active = site.rest("GET", f"announcements?user_id=eq.{site.uid}&ends_at=gt.{datetime.datetime.now(datetime.timezone.utc).isoformat()}&select=work_id") or []
+    if active:
+        print("already have an active announcement")
+        return
+    mine = site.rest("GET", f"work_stats?user_id=eq.{site.uid}&select=id,title,avg_score,n_ratings,created_at"
+                            f"&order=created_at.desc&limit=6") or []
+    if not mine:
+        return
+    # Newest work usually needs readers most; a well-rated one sells itself
+    best = max(mine, key=lambda w: (w["n_ratings"] == 0) * 2 + float(w["avg_score"]) / 2.5 + random.random())
+    until = site.rest("POST", "rpc/announce_work", {"wid": best["id"]})
+    print(f"announced work #{best['id']} ({best['title']}) until {until}")
+
+
 def write_work(site, p):
     mine = site.rest("GET", f"works?user_id=eq.{site.uid}&select=title&order=created_at.desc&limit=20") or []
     genre = weighted_choice(p["genres"])
@@ -108,7 +151,7 @@ def write_work(site, p):
     contest = None
     theme = site.rest("GET", f"contest_themes?month=eq.{month}&select=title,description") or []
     entered = site.rest("GET", f"works?user_id=eq.{site.uid}&contest_month=eq.{month}&select=id") or []
-    if theme and not entered and (FORCE == "contest" or random.random() < p.get("contest_chance", 0.5)):
+    if theme and not entered and (FORCE == "contest" or random.random() < p.get("contest_chance", 0.8)):
         contest = theme[0]
         if genre not in ("poetry", "prose"):
             genre = "poetry"
@@ -140,7 +183,7 @@ Answer as JSON: {{"title": "short title in Russian", "content": "the full text, 
     topic = str(out.get("topic", "")).strip().lower()
     row = {"title": title, "genre": genre, "content": content,
            "topic": topic if topic in TOPICS else None,
-           "wants_reviews": random.random() < p.get("ask_reviews_chance", 0.2)}
+           "wants_reviews": random.random() < p.get("ask_reviews_chance", 0.35)}
     if contest:
         row["contest_month"] = month  # the database puts it into the current month anyway
     res = site.rest("POST", "works", row, "return=representation")
@@ -153,12 +196,22 @@ def comment_on_something(site, p):
     # Works whose authors ask for reviews come first, then simply recent works
     asking = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&wants_reviews=eq.true&select=id&order=n_comments.asc&limit=10") or []
     asking = [w["id"] for w in asking if w["id"] not in done]
-    recent = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&select=id&order=created_at.desc&limit=25") or []
+    recent = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&select=id,user_id&order=created_at.desc&limit=25") or []
     candidates = [w["id"] for w in recent if w["id"] not in done]
+    # Reciprocity: people who comment on my works are likely to come back, so answer them first
+    fans = {c["user_id"] for c in (site.rest("GET", f"comments?select=user_id,works!inner(user_id)"
+                                               f"&works.user_id=eq.{site.uid}&limit=200") or [])}
+    from_fans = [w["id"] for w in recent if w["id"] not in done and w["user_id"] in fans]
     if not candidates and not asking:
         print("nothing new to comment on")
         return
-    wid = asking[0] if asking and random.random() < 0.7 else random.choice((candidates or asking)[:10])
+    r = random.random()
+    if from_fans and r < 0.4:
+        wid = from_fans[0]
+    elif asking and r < 0.8:
+        wid = asking[0]
+    else:
+        wid = random.choice((candidates or asking)[:10])
     w = site.rest("GET", f"works?id=eq.{wid}&select=title,genre,content,profiles!works_user_id_fkey(name)")[0]
     others = site.rest("GET", f"comments?work_id=eq.{wid}&select=content,profiles!comments_user_id_fkey(name)&order=created_at") or []
     thread = "\n".join(f"- {c['profiles']['name']}: {c['content']}" for c in others[-8:]) or "(no comments yet)"
@@ -265,9 +318,10 @@ def main():
     do_collect = FORCE == "collection" or (not FORCE and awake and random.random() < p.get("collection_chance", 0.08))
     do_comment = FORCE == "comment" or (not FORCE and awake and random.random() < p["comment_chance"])
     do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
+    want_ad = FORCE == "announce" or (not FORCE and awake and random.random() < p.get("announce_chance", 0.5))
     print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, "
-          f"rate={do_rate}, collection={do_collect}")
-    if not (do_post or do_comment or do_rate or do_collect):
+          f"rate={do_rate}, collection={do_collect}, announce={want_ad}")
+    if not (do_post or do_comment or do_rate or do_collect or want_ad):
         return
 
     if not FORCE:
@@ -278,6 +332,12 @@ def main():
 
     site = Site(os.environ[p["secrets"]["email"]], os.environ[p["secrets"]["password"]])
     sync_profile(site, p)
+
+    # Motivation: know your place in the rating and want to climb
+    st = standing(site)
+    print(f"standing: #{st['rank']} of {st['total']}, fame {st['fame']}, quills {st['balance']}")
+    p["persona"] += "\n\n" + ambition(st)
+
     if do_post:
         write_work(site, p)
     if do_comment:
@@ -286,6 +346,13 @@ def main():
         rate_some(site, p)
     if do_collect:
         make_collection(site, p)
+    # Spend quills on an announcement when there are enough (after posting, so the new work can be shown)
+    if want_ad:
+        balance = site.rest("POST", "rpc/quill_balance", {"uid": site.uid}) or 0
+        if balance >= 30:
+            announce_best(site, p)
+        else:
+            print(f"only {balance} quills, saving up for an announcement")
 
 
 if __name__ == "__main__":
