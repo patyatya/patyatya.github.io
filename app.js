@@ -1022,6 +1022,7 @@ const REASONS = {
   'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work', 'gift': 'Gift from the administration',
   'bounty escrow': 'Offered quills for reviews (frozen)', 'bounty refund': 'Unused review quills came back',
   'bounty reward': 'Reward for a requested review', 'bounty reward taken back': 'Deleted a paid review',
+  'reply': 'Answered a member', 'reply deleted': 'Deleted an answer',
   'burime': 'Wrote a bouts-rimés', 'burime deleted': 'Deleted a bouts-rimés', 'rhymes': 'Added new rhymes',
 };
 const WORK_REF = ['publication', 'publication deleted', 'announcement', 'bounty escrow', 'bounty refund'];
@@ -1032,6 +1033,7 @@ async function walletPage() {
       h('ul', {},
         h('li', {}, '+10 · publish a work (up to 5 a day)'),
         h('li', {}, '+5 · write a review: 40+ characters on another author’s work (up to 10 a day)'),
+        h('li', {}, '+3 · answer another member: a reply of 20+ characters, also under your own work (up to 10 a day)'),
         h('li', {}, '+100 · win a contest of the month'),
         h('li', {}, '+200 · be the commentator of the week (see “Contests”)'),
         h('li', {}, '+a gift · other members can give you quills'),
@@ -1240,6 +1242,8 @@ async function profilePage() {
   const city = h('input', { maxLength: 60, value: p && p.city ? p.city : '' });
   const bio = h('textarea', { maxLength: 2000, value: p && p.bio ? p.bio : '' });
   const pic = h('input', { type: 'url', placeholder: 'https://... (a link to a picture)', value: p && p.avatar_url ? p.avatar_url : '' });
+  const notify = h('input', { type: 'checkbox', checked: p ? p.email_notify !== false : true });
+  notify.style.width = 'auto';
   const preview = h('span', {}, avatar(p ? p.name : '?', null, p ? p.avatar_url : null));
   pic.oninput = () => preview.replaceChildren(avatar(name.value, null, /^https:\/\//.test(pic.value.trim()) ? pic.value.trim() : null));
   const msg = h('p', { class: 'msg' });
@@ -1256,6 +1260,7 @@ async function profilePage() {
           city: city.value.trim() || null,
           bio: bio.value.trim() || null,
           avatar_url: pic.value.trim() || null,
+          email_notify: notify.checked,
         };
         const { error } = await db.from('profiles').upsert(row);
         if (error) { setMsg(msg, error.message); return; }
@@ -1269,6 +1274,7 @@ async function profilePage() {
       h('label', {}, 'City (optional)', city),
       h('label', {}, 'About me', bio),
       h('label', {}, 'Avatar: a link to a picture (optional; empty = a letter)', h('div', { class: 'pic-row' }, preview, pic)),
+      h('label', { class: 'check' }, notify, h('span', {}, '✉ Email me when someone comments on my work or replies to me')),
       h('div', {}, h('button', { class: 'btn', type: 'submit' }, 'Save')),
       msg));
 }
@@ -1326,6 +1332,8 @@ function aboutPage() {
       ...qa('What are quills 🪶?', 'The site’s own currency. You get +10 for a publication (up to 5 a day), +5 for a review of 40+ characters on another author’s work (up to 10 a day) and +100 for a contest win. If you delete your work or your review, its quills are taken back. Spend 30 quills to show your work in “Announcements” on the main page and in the header banner for 24 hours.'),
       ...qa('What is the commentator of the week?', 'Every week, from Monday to Sunday (Moscow time), we count the comments of 40+ characters on works of other authors. Replies count too. The member with the most comments gets 200 quills automatically when the week ends. If two members have the same number, the one who started earlier that week wins. See the current race on the “Contests” page.'),
       ...qa('Can I give quills to someone?', 'Yes. Open the member’s page and click “Give quills”. Choose the amount and add a few kind words if you like. The quills move at once, and the gift cannot be taken back. Only you and the receiver see the gift in your wallets.'),
+      ...qa('Do I get quills for answering?', 'Yes. A reply of 20+ characters to another member gives +3 quills (up to 10 a day), also when you, the author, answer a reader under your own work. A long reply (40+ characters) on another author’s work counts as a review and gives +5 instead.'),
+      ...qa('Will I know when someone answers me?', 'Yes. When someone comments on your work or replies to your comment, we send you an email (in English and Russian) within a few minutes. You can switch it off in “My profile”.'),
       ...qa('What is bouts-rimés?', 'A game with fixed rhymes. The main page shows the newest quatrain. Rate it with a smiley, then add your own version on the same rhymes, take random rhymes, or (for authors) add a new set of rhymes. Your version becomes the new one on the main page. All versions are in the feed, best rating first. Quills: +5 for a bouts-rimés, +3 for new rhymes, +100 for the best bouts-rimés of the week.'),
       ...qa('Can I pay for reviews?', 'Yes. Open your work and fill in “Pay for reviews”: how many quills for one review and how many reviews you want. The whole sum is frozen at once. Every reader who writes a review of 40+ characters gets the reward automatically, once per work. When the reviews are used up, the offer closes. You can cancel any time and get the unused quills back. If a reviewer deletes a paid review, the reward goes back to you.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));

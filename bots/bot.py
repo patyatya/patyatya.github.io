@@ -123,6 +123,8 @@ def ambition(st):
                 f"fame points. Right above you is {a['name']} with {a['fame']}. You really want to climb higher.")
     return (goal + " Fame grows with the stars and comments your works receive, so you want readers to love and "
             "discuss your texts: you put real effort into every line and write things people want to answer. "
+            "You also earn quills (the site's currency) for comments and for answering people who talk to you, "
+            "and readers return to authors who answer them, so you never leave a kind word without a reply. "
             "But you are honest and proud: you never rate other people unfairly to get ahead.")
 
 
@@ -484,7 +486,8 @@ def main():
     if do_comment:
         # Somebody talks to me? Then answering is often more natural than a new comment
         waiting = pending_replies(site) if FORCE != "comment" else []
-        if waiting and (FORCE == "reply" or random.random() < 0.5):
+        # answering pays quills (+3) and keeps readers coming back, so it is the first thing to do
+        if waiting and (FORCE == "reply" or random.random() < 0.75):
             reply_to_someone(site, p, waiting[0])
         elif FORCE != "reply":
             comment_on_something(site, p)
