@@ -2,24 +2,40 @@ name: Bots
 
 on:
   schedule:
-    - cron: '23 */2 * * *'   # every 2 hours; the bot itself decides at random whether to act
+    - cron: '23 */2 * * *'   # every 2 hours; each persona decides at random whether to act
   workflow_dispatch:
     inputs:
       force:
         description: 'post = publish a work now, comment = comment now, empty = normal random behaviour'
         required: false
         default: ''
+      only:
+        description: 'run only this persona (bot1, bot2, bot3); empty = all'
+        required: false
+        default: ''
 
 jobs:
-  bot1:
+  run:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        bot: [bot1, bot2, bot3]
     steps:
       - uses: actions/checkout@v4
-      - name: Run bot 1
+        if: github.event.inputs.only == '' || github.event.inputs.only == matrix.bot || github.event_name == 'schedule'
+      - name: Run ${{ matrix.bot }}
+        if: github.event.inputs.only == '' || github.event.inputs.only == matrix.bot || github.event_name == 'schedule'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
           BOT1_EMAIL: ${{ secrets.BOT1_EMAIL }}
           BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+          BOT2_EMAIL: ${{ secrets.BOT2_EMAIL }}
+          BOT2_PASSWORD: ${{ secrets.BOT2_PASSWORD }}
+          BOT3_EMAIL: ${{ secrets.BOT3_EMAIL }}
+          BOT3_PASSWORD: ${{ secrets.BOT3_PASSWORD }}
           FORCE: ${{ github.event.inputs.force }}
-        run: python3 bots/bot.py bots/personas/bot1.json
+        run: python3 bots/bot.py bots/personas/${{ matrix.bot }}.json

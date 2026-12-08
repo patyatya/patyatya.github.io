@@ -25,6 +25,7 @@ SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "sb_publishable_fNV3sWNhvX86r2RxiL
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-flash-lite-latest",
                        "gemini-3.5-flash-lite", "gemini-3.8-flash"] if m]
 FORCE = (os.environ.get("FORCE") or "").strip().lower()
+GEMINI_ENV = "GEMINI_API_KEY"  # set per persona in main()
 MOSCOW = datetime.timezone(datetime.timedelta(hours=3))
 
 
@@ -65,7 +66,7 @@ def gemini(prompt):
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 1.0, "responseMimeType": "application/json"},
     }
-    key = os.environ["GEMINI_API_KEY"]
+    key = os.environ[GEMINI_ENV]
     last = None
     for attempt in range(3):          # busy models (503/429) often work a minute later
         for model in MODELS:
@@ -111,7 +112,7 @@ def write_work(site, p):
 You are a member of a small Russian-speaking literary website. Write a new work to publish there now.
 Write {kind} in Russian. It must be original and personal, as if written by you today.
 Ideas you may use (take one or both, or let them lead somewhere else): {themes[0]}; {themes[1]}.
-It is now {now.strftime('%B')}, about {now.hour}:00 in St. Petersburg.
+It is now {now.strftime('%B')}, about {now.hour}:00 (Moscow time).
 Do not repeat or imitate the ideas of your earlier titles: {', '.join(w['title'] for w in mine) or 'none yet'}.
 No real famous people, nothing offensive, no hashtags, no emojis. Never mention AI or that you are a bot.
 Answer as JSON: {{"title": "short title in Russian", "content": "the full text, with line breaks as \\n"}}"""
@@ -165,6 +166,13 @@ def main():
     persona_file = sys.argv[1]
     with open(persona_file, encoding="utf-8") as f:
         p = json.load(f)
+    global GEMINI_ENV
+    GEMINI_ENV = p["secrets"].get("gemini", "GEMINI_API_KEY")
+    needed = [GEMINI_ENV, p["secrets"]["email"], p["secrets"]["password"]]
+    missing = [n for n in needed if not os.environ.get(n)]
+    if missing:
+        print(f"{p['name']}: secrets not set yet ({', '.join(missing)}), skipping")
+        return
 
     hour = datetime.datetime.now(MOSCOW).hour
     awake = hour >= p["wake_hour"] or hour < p["sleep_hour"]
