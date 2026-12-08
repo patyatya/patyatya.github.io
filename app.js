@@ -874,17 +874,53 @@ function burimeVoteBar(b, onVoted) {
   return bar;
 }
 
+// Syllables (verse trainer, step 1). Russian: one vowel = one syllable (exact).
+// English: groups of vowels, minus a silent final "e" (a good guess, not exact).
+function enSyllables(w) {
+  w = w.replace(/'/g, '');
+  if (w.length <= 3) return 1;
+  w = w.replace(/(?:[^laeiouy]es|[^laeiouy]ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+  const m = w.match(/[aeiouy]{1,2}/g);
+  return m ? m.length : 1;
+}
+function syllables(s) {
+  const low = String(s).toLowerCase();
+  const ru = (low.match(/[аеёиоуыэюя]/g) || []).length;
+  const en = (low.match(/[a-z']+/g) || []).reduce((n, w) => n + enSyllables(w), 0);
+  return ru + en;
+}
+const BURIME_SIZE = 'burime-size';
+
 // Window 2: write your version on four rhymes
 function burimeForm(rhymes, onDone, draftLines) {
   let r = [...rhymes];
+  let size = +localStorage.getItem(BURIME_SIZE) || 8;
   const inputs = [0, 1, 2, 3].map((i) => h('input', { maxLength: 50, value: draftLines ? draftLines[i] || '' : '', placeholder: t('Line {n}', { n: i + 1 }) }));
   const tags = [0, 1, 2, 3].map(() => h('b', { class: 'rhyme' }));
-  const paint = () => tags.forEach((tg, i) => { tg.textContent = r[i]; });
+  // Under each line: ● = a syllable you wrote, x = a syllable still to write, ◆ = the rhyme word's syllables
+  const meters = [0, 1, 2, 3].map(() => h('div', { class: 'meter' }));
+  const meter = (i) => {
+    const typed = syllables(inputs[i].value), rh = syllables(r[i]), left = size - rh - typed;
+    meters[i].replaceChildren(
+      h('span', { class: 'm-done' }, '●'.repeat(typed)),
+      h('span', { class: 'm-left' }, 'x'.repeat(Math.max(left, 0))),
+      h('span', { class: 'm-rhyme' }, '◆'.repeat(rh)),
+      h('span', { class: left === 0 ? 'm-note ok' : 'm-note' },
+        left > 0 ? t('{n} left', { n: left }) : left === 0 ? '✓' : t('{n} too many', { n: -left })));
+  };
+  const paint = () => { tags.forEach((tg, i) => { tg.textContent = r[i]; }); [0, 1, 2, 3].forEach(meter); };
+  inputs.forEach((inp, i) => inp.addEventListener('input', () => meter(i)));
+  const sizeSel = h('select', {
+    onchange: () => { size = +sizeSel.value; localStorage.setItem(BURIME_SIZE, size); paint(); },
+  }, ...[5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => h('option', { value: n }, String(n))));
+  sizeSel.value = String(size);
   paint();
   const msg = h('p', { class: 'msg' });
   const box = h('div', { class: 'burime-form' },
     h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
-    ...inputs.map((inp, i) => h('div', { class: 'burime-row' }, inp, tags[i])),
+    h('p', { class: 'rank meter-help' }, h('label', {}, t('Syllables per line: '), sizeSel), ' ',
+      'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓.'),
+    ...inputs.map((inp, i) => h('div', { class: 'burime-line' }, h('div', { class: 'burime-row' }, inp, tags[i]), meters[i])),
     h('div', { class: 'chips' },
       h('button', {
         class: 'btn teal small', type: 'button',
@@ -947,7 +983,7 @@ async function burimeCard(box, flash) {
   const note = h('p', { class: 'msg ok' }, flash || '');
   const done = (text) => { if (text) burimeCard(box, text); else slot.replaceChildren(); };
   const open = (node) => { note.textContent = ''; slot.replaceChildren(node); const i = node.querySelector('input'); if (i) i.focus(); };
-  const actions = h('div', { class: 'chips burime-actions', hidden: true },
+  const actions = h('div', { class: 'chips burime-actions' },
     h('button', { class: 'btn small', type: 'button', onclick: () => open(burimeForm([b.r1, b.r2, b.r3, b.r4], done)) }, '✍ Add your version'),
     h('button', {
       class: 'btn ghost small', type: 'button',
@@ -962,21 +998,17 @@ async function burimeCard(box, flash) {
       class: 'btn ghost small', type: 'button',
       onclick: async () => { const r = await randomRhymes(); if (r) open(burimeForm(r, done)); },
     }, '🎲 Choose rhymes'),
-    h('button', { class: 'linkbtn', type: 'button', onclick: () => { actions.hidden = true; slot.replaceChildren(); } }, 'End game'));
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => slot.replaceChildren() }, 'End game'));
   const who = b.user_id ? h('a', { href: '#/author/' + b.user_id }, b.author) : h('span', {}, 'anonymous');
   box.replaceChildren(h('div', { class: 'burime-card' },
     h('div', { class: 'burime-head' }, h('h4', {}, '🎭 Bouts-rimés'),
       h('span', { class: 'rank' }, who, ' · ' + fmtDate(b.created_at) + ' · ', t('rating {n}', { n: b.rating }))),
     burimeText(b),
-    h('div', { class: 'burime-rate' }, h('span', { class: 'rank' }, 'How is it?'),
-      burimeVoteBar(b, () => { actions.hidden = false; })),
     actions, note, slot,
     h('a', { href: '#/burime', class: 'rank' }, 'See the whole feed →')));
-  // Already voted: the menu is open at once. A saved draft (written before signing in) opens again.
-  if (me) db.from('burime_votes').select('score').eq('burime_id', b.id).eq('user_id', me.id).maybeSingle()
-    .then(({ data }) => { if (data || me.id === b.user_id) actions.hidden = false; });
+  // A saved draft (written before signing in) opens again.
   const draft = JSON.parse(localStorage.getItem(BURIME_DRAFT) || 'null');
-  if (me && draft) { actions.hidden = false; open(burimeForm(draft.r, done, draft.t)); }
+  if (me && draft) open(burimeForm(draft.r, done, draft.t));
 }
 
 // The feed: all bouts-rimés, best rating first

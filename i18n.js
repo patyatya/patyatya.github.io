@@ -270,7 +270,10 @@ const RU = {
   '✍ Add your version': '✍ Добавить свою версию', 'Sign in to add new rhymes': 'Войдите, чтобы добавить рифмы',
   'New rhymes are for authors: publish at least one work first.': 'Новые рифмы могут добавлять авторы: сначала опубликуйте хотя бы одну работу.',
   '➕ New rhymes': '➕ Новые рифмы', '🎲 Choose rhymes': '🎲 Выбрать рифмы', 'End game': 'Завершить игру',
-  'anonymous': 'аноним', 'rating {n}': 'рейтинг {n}', 'How is it?': 'Как вам?', 'See the whole feed →': 'Просмотреть ленту →',
+  '{n} left': 'осталось {n}', '{n} too many': 'лишних: {n}', 'Syllables per line: ': 'Слогов в строке: ',
+  'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓.':
+    'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Постарайтесь, чтобы у каждой строки был ✓.',
+  'anonymous': 'аноним','rating {n}': 'рейтинг {n}', 'How is it?': 'Как вам?', 'See the whole feed →': 'Просмотреть ленту →',
   'A game: everyone writes a funny quatrain on the same four rhymes. Rate with smileys: 😂 +3, 🙂 +2, 😐 0, 🙁 −1. Play on the main page.':
     'Игра: каждый пишет смешное четверостишие на одни и те же четыре рифмы. Оценки смайликами: 😂 +3, 🙂 +2, 😐 0, 🙁 −1. Играть можно на главной странице.',
   '🪶 Quills for the game': '🪶 Тубрики за игру',
