@@ -210,7 +210,7 @@ async function authorsPage() {
       h('h4', {}, '📣 Announcements', h('a', { class: 'rank', href: '#/wallet' }, ' · announce yours for 30 🪶')),
       h('div', { class: 'ads-grid' }, ...data.map((w) => h('a', { class: 'ad', href: '#/work/' + w.id },
         h('b', {}, w.title),
-        h('span', { class: 'ad-author' }, w.author + ' · ' + (GENRES[w.genre] || w.genre)),
+        h('span', { class: 'ad-author' }, w.author + ' · ' + t(GENRES[w.genre] || w.genre)),
         h('span', { class: 'ad-text' }, w.excerpt))))));
   });
 
@@ -905,7 +905,7 @@ const BURIME_SIZE = 'burime-size';
 const HINT_MODELS = {};
 function hintModel(lang) {
   if (!HINT_MODELS[lang]) {
-    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=2').then((r) => r.json()).then((m) => {
+    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=3').then((r) => r.json()).then((m) => {
       m.index = new Map(m.w.map((w, i) => [w, i]));
       m.noSyl = lang === 'he';   // Hebrew without niqqud: syllables cannot be counted, so no syllable filter
       return m;
@@ -928,12 +928,18 @@ function wordHintsRaw(m, text, room, max) {
   const typing = /[\p{L}'-]$/u.test(low);                 // in the middle of a word?
   const prefix = typing ? words[words.length - 1] : '';
   const prevWord = typing ? words[words.length - 2] : words[words.length - 1];
+  const prev2 = typing ? words[words.length - 3] : words[words.length - 2];
   const left = room + (prefix ? syllables(prefix) : 0);  // the word being typed is replaced as a whole
   const out = [];
   const add = (i) => {
     const w = m.w[i];
     if (out.length < max && w !== prefix && w.startsWith(prefix) && !out.includes(w) && (m.noSyl || (syllables(w) <= left && syllables(w) > 0))) out.push(w);
   };
+  // 1) after the two previous words (trigram), 2) after the previous word, 3) common words
+  if (m.t && prev2 !== undefined && m.index.has(prev2) && m.index.has(prevWord)) {
+    const tri = m.t[m.index.get(prev2) + ',' + m.index.get(prevWord)];
+    if (tri) tri.forEach(add);
+  }
   if (prevWord === undefined) m.s.forEach(add);           // first word of the line
   else if (m.index.has(prevWord)) m.n[m.index.get(prevWord)].forEach(add);
   for (let i = 0; i < m.w.length && out.length < max; i++) add(i);  // then common words (with this beginning)

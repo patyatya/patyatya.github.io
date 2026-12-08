@@ -15,6 +15,7 @@ import urllib.request
 UA = {"User-Agent": "poetry-ngram-builder/0.1 (personal, non-commercial)"}
 OUT = sys.argv[1]
 MAX_BATCHES = int(sys.argv[2]) if len(sys.argv) > 2 else 120
+RU_ONLY = len(sys.argv) > 3 and sys.argv[3] == "ru-only"     # skip English; write ru/wikisource_full.txt
 os.makedirs(os.path.join(OUT, "ru"), exist_ok=True)
 os.makedirs(os.path.join(OUT, "en"), exist_ok=True)
 
@@ -58,7 +59,7 @@ def clean_wiki(t):
     return t
 
 
-ru_out = open(os.path.join(OUT, "ru", "wikisource.txt"), "w", encoding="utf-8")
+ru_out = open(os.path.join(OUT, "ru", "wikisource_full.part" if RU_ONLY else "wikisource.txt"), "w", encoding="utf-8")
 params = {"action": "query", "format": "json", "generator": "categorymembers",
           "gcmtitle": "Категория:Стихотворения", "gcmlimit": "50", "gcmnamespace": "0",
           "prop": "revisions", "rvprop": "content", "rvslots": "main"}
@@ -89,6 +90,8 @@ for batch in range(MAX_BATCHES):
     time.sleep(1.5)
 ru_out.close()
 print(f"ru: kept {kept} pages ({old} converted from old spelling), skipped {skipped} (no <poem>)")
+if RU_ONLY:
+    sys.exit(0)
 
 # ---------- English ----------
 GUTENBERG = {
