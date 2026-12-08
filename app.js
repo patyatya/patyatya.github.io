@@ -275,7 +275,7 @@ async function workPage(id) {
     await db.rpc('add_view', { wid: id });
   }
   const [{ data: w, error }, { data: st }] = await Promise.all([
-    db.from('works').select('id, user_id, title, genre, content, views, created_at, profiles(name)').eq('id', id).maybeSingle(),
+    db.from('works').select('id, user_id, title, genre, content, views, created_at, profiles!works_user_id_fkey(name)').eq('id', id).maybeSingle(),
     db.from('work_stats').select('avg_score, n_ratings').eq('id', id).maybeSingle(),
   ]);
   if (error) { show(errorBox(error)); return; }
@@ -333,7 +333,7 @@ async function workPage(id) {
   const commentsBox = h('div', {});
   async function loadComments() {
     const { data, error: e } = await db.from('comments')
-      .select('id, user_id, content, created_at, profiles(name)').eq('work_id', id).order('created_at', { ascending: true });
+      .select('id, user_id, content, created_at, profiles!comments_user_id_fkey(name)').eq('work_id', id).order('created_at', { ascending: true });
     if (e) { commentsBox.replaceChildren(errorBox(e)); return; }
     if (!data.length) { commentsBox.replaceChildren(h('p', { class: 'rank' }, 'No comments yet. Be the first!')); return; }
     commentsBox.replaceChildren(...data.map((c) => {
@@ -562,7 +562,7 @@ async function loadSidebars() {
   const [{ data: authors }, { data: read }, { data: comments }] = await Promise.all([
     db.from('profiles').select('id, name, created_at').order('created_at', { ascending: false }).limit(5),
     db.from('work_stats').select('id, title, author, views').order('views', { ascending: false }).limit(5),
-    db.from('comments').select('id, content, work_id, profiles(name), works(title)').order('created_at', { ascending: false }).limit(5),
+    db.from('comments').select('id, content, work_id, profiles!comments_user_id_fkey(name), works!comments_work_id_fkey(title)').order('created_at', { ascending: false }).limit(5),
   ]);
   const none = (t) => [h('li', { class: 'sub' }, t)];
   $('side-authors').replaceChildren(...(authors && authors.length ? authors.map((a) =>
