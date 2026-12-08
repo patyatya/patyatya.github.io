@@ -1,0 +1,25 @@
+name: Bots
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'   # every 2 hours; the bot itself decides at random whether to act
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'post = publish a work now, comment = comment now, empty = normal random behaviour'
+        required: false
+        default: ''
+
+jobs:
+  bot1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run bot 1
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOT1_EMAIL: ${{ secrets.BOT1_EMAIL }}
+          BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: python3 bots/bot.py bots/personas/bot1.json
