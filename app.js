@@ -1057,6 +1057,27 @@ function burimeForm(rhymes, onDone, draftLines) {
   depthSel.value = String(depth);
   paint();
   const msg = h('p', { class: 'msg' });
+  // "📖 Publish": the finished quatrain becomes a normal work (genre: poetry) on the author's page
+  const workTitle = h('input', { maxLength: 120, value: t('Bouts-rimés: {w}', { w: rhymes.join(', ') }) });
+  const publishRow = h('div', { class: 'burime-row publish-row', hidden: true },
+    workTitle,
+    h('button', {
+      class: 'btn teal small', type: 'button',
+      onclick: async (ev) => {
+        const lines = inputs.map((x) => x.value.replace(/\s+/g, ' ').trim());
+        if (lines.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four lines.'); return; }
+        if (!me) { setMsg(msg, 'Sign in to publish.'); return; }
+        const title = workTitle.value.trim();
+        if (!title) { setMsg(msg, 'Write a title.'); return; }
+        ev.target.disabled = true;
+        const content = lines.map((x, i) => x + ' ' + r[i]).join('\n');
+        const { data, error: e } = await db.from('works').insert({ title, genre: 'poetry', content }).select('id').single();
+        ev.target.disabled = false;
+        if (e) { setMsg(msg, e.message); return; }
+        drawAccount(); loadSidebars();
+        location.hash = '#/work/' + data.id;
+      },
+    }, 'Publish'));
   const box = h('div', { class: 'burime-form' },
     h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
     h('p', { class: 'rank meter-help' },
@@ -1088,9 +1109,12 @@ function burimeForm(rhymes, onDone, draftLines) {
           onDone('Your version is added! +5 🪶');
         },
       }, 'Add'),
+      h('button', { class: 'btn small', type: 'button', title: 'Publish this quatrain as a work on your page',
+        onclick: () => { publishRow.hidden = !publishRow.hidden; if (!publishRow.hidden) { workTitle.focus(); workTitle.select(); } } }, '📖 Publish'),
       h('button', { class: 'btn ghost small', type: 'button', title: 'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th',
         onclick: () => { r = [r[2], r[3], r[0], r[1]]; paint(); } }, '⇅ Swap'),
       h('button', { class: 'linkbtn', type: 'button', onclick: () => onDone(null) }, 'Close')),
+    publishRow,
     msg);
   return box;
 }
@@ -1451,7 +1475,7 @@ async function profilePage() {
       h('label', {}, 'City (optional)', city),
       h('label', {}, 'About me', bio),
       h('label', {}, 'Avatar: a link to a picture (optional; empty = a letter)', h('div', { class: 'pic-row' }, preview, pic)),
-      h('label', { class: 'check' }, notify, h('span', {}, '✉ Email me when someone comments on my work or replies to me')),
+      h('label', { class: 'check' }, notify, h('span', {}, '✉ Email me about comments on my work, replies and gifts')),
       h('div', {}, h('button', { class: 'btn', type: 'submit' }, 'Save')),
       msg));
 }
@@ -1510,7 +1534,7 @@ function aboutPage() {
       ...qa('What is the commentator of the week?', 'Every week, from Monday to Sunday (Moscow time), we count the comments of 40+ characters on works of other authors. Replies count too. The member with the most comments gets 200 quills automatically when the week ends. If two members have the same number, the one who started earlier that week wins. See the current race on the “Contests” page.'),
       ...qa('Can I give quills to someone?', 'Yes. Open the member’s page and click “Give quills”. Choose the amount and add a few kind words if you like. The quills move at once, and the gift cannot be taken back. Only you and the receiver see the gift in your wallets.'),
       ...qa('Do I get quills for answering?', 'Yes. A reply of 20+ characters to another member gives +3 quills (up to 10 a day), also when you, the author, answer a reader under your own work. A long reply (40+ characters) on another author’s work counts as a review and gives +5 instead.'),
-      ...qa('Will I know when someone answers me?', 'Yes. When someone comments on your work or replies to your comment, we send you an email (in English and Russian) within a few minutes. You can switch it off in “My profile”.'),
+      ...qa('Will I know when someone answers me?', 'Yes. When someone comments on your work, replies to your comment or gives you quills, we send you an email (in English, Russian and Hebrew) within a minute. You can switch it off in “My profile”.'),
       ...qa('What is bouts-rimés?', 'A game with fixed rhymes. The main page shows the newest quatrain. Rate it with a smiley, then add your own version on the same rhymes, take random rhymes, or (for authors) add a new set of rhymes. Your version becomes the new one on the main page. All versions are in the feed, best rating first. Quills: +5 for a bouts-rimés, +3 for new rhymes, +100 for the best bouts-rimés of the week.'),
       ...qa('Can I pay for reviews?', 'Yes. Open your work and fill in “Pay for reviews”: how many quills for one review and how many reviews you want. The whole sum is frozen at once. Every reader who writes a review of 40+ characters gets the reward automatically, once per work. When the reviews are used up, the offer closes. You can cancel any time and get the unused quills back. If a reviewer deletes a paid review, the reward goes back to you.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));

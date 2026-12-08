@@ -267,6 +267,8 @@ const HE = {
   '1 previous word': 'מילה אחת קודמת', '2 previous words': 'שתי מילים קודמות',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Tab or ← takes the pale word, or click a hint below.':
     'מתחת לכל שורה: ● מה שכתבתם, x מה שנשאר לכתוב, ◆ מילת החריזה. Tab או ← מוסיפים את המילה החיוורת, או לחצו על הצעה למטה.',
+  'Bouts-rimés: {w}': 'בורימה: {w}', '📖 Publish': '📖 פרסום', 'Publish this quatrain as a work on your page': 'לפרסם את הבית הזה כיצירה בעמוד שלכם',
+  'Sign in to publish.': 'היכנסו כדי לפרסם.', 'Write a title.': 'כתבו כותרת.',
   '{n} left': 'עוד {n}', '{n} too many': '{n} יותר מדי', 'Syllables per line: ': 'הברות בשורה: ',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.':
     'מתחת לכל שורה: ● מה שכתבתם, x מה שעוד נשאר לכתוב, ◆ מילת החרוז. נסו שכל שורה תסתיים ב-✓. Tab או → מכניסים את המילה החיוורת, או לחצו על רמז למטה.',
@@ -290,7 +292,7 @@ const HE = {
     'משחק עם חרוזים קבועים. בעמוד הראשי מוצג המרובע החדש ביותר. דרגו אותו בסמיילי, ואז הוסיפו גרסה משלכם על אותם חרוזים, קחו חרוזים אקראיים, או (לכותבים) הוסיפו סט חרוזים חדש. הגרסה שלכם הופכת לחדשה בעמוד הראשי. כל הגרסאות נמצאות בפיד, המדורגות ביותר קודם. נוצות: +5 על בורימה, +3 על חרוזים חדשים, +100 על הבורימה הטובה ביותר של השבוע.',
 
   // ---- replies and email ----
-  '✉ Email me when someone comments on my work or replies to me': '✉ לשלוח לי מייל כשמגיבים על היצירה שלי או עונים לי',
+  '✉ Email me about comments on my work, replies and gifts': '✉ לשלוח לי מייל על תגובות ליצירות שלי, תשובות ומתנות',
   'Answered a member': 'תשובה לחבר', 'Deleted an answer': 'נמחקה תשובה',
   '+3 · answer another member: a reply of 20+ characters, also under your own work (up to 10 a day)':
     '+3 · תשובה לחבר אחר: תשובה של 20 תווים ומעלה, גם מתחת ליצירה שלכם (עד 10 ביום)',
@@ -298,8 +300,8 @@ const HE = {
   'Yes. A reply of 20+ characters to another member gives +3 quills (up to 10 a day), also when you, the author, answer a reader under your own work. A long reply (40+ characters) on another author’s work counts as a review and gives +5 instead.':
     'כן. תשובה של 20 תווים ומעלה לחבר אחר נותנת +3 נוצות (עד 10 ביום), גם כשאתם, הכותבים, עונים לקורא מתחת ליצירה שלכם. תשובה ארוכה (40 תווים ומעלה) על יצירה של כותב אחר נחשבת לביקורת ונותנת +5 במקום זה.',
   'Will I know when someone answers me?': 'אדע כשמישהו יענה לי?',
-  'Yes. When someone comments on your work or replies to your comment, we send you an email (in English and Russian) within a few minutes. You can switch it off in “My profile”.':
-    'כן. כשמישהו מגיב על היצירה שלכם או עונה לתגובה שלכם, אנחנו שולחים לכם מייל (באנגלית וברוסית) תוך כמה דקות. אפשר לכבות את זה ב-“הפרופיל שלי”.',
+  'Yes. When someone comments on your work, replies to your comment or gives you quills, we send you an email (in English, Russian and Hebrew) within a minute. You can switch it off in “My profile”.':
+    'כן. כשמישהו מגיב על היצירה שלכם, עונה לתגובה שלכם או שולח לכם נוצות במתנה, אנחנו שולחים לכם מייל (באנגלית, ברוסית ובעברית) תוך דקה. אפשר לכבות את זה ב-“הפרופיל שלי”.',
 
   // ---- language menu, night mode ----
   'Language': 'שפה', 'Night mode': 'מצב לילה', 'Day mode': 'מצב יום',

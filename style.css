@@ -420,6 +420,7 @@ a.cover:hover { transform: translateY(-4px) rotate(-1deg); text-decoration: none
 .line-ghost .g-tail { color: var(--muted); opacity: 0.75; }
 .meter.full { animation: meter-full 0.5s; }
 @keyframes meter-full { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.publish-row[hidden] { display: none; }
 .hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; margin-inline-start: 4px; }
 .hints:empty { display: none; }
 .hint { border: 1px solid var(--line); background: var(--plum-soft); color: var(--ink); border-radius: 999px;

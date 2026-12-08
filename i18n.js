@@ -277,6 +277,8 @@ const RU = {
   '1 previous word': '1 предыдущее слово', '2 previous words': '2 предыдущих слова',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Tab or ← takes the pale word, or click a hint below.':
     'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Tab или ← вставляет бледное слово; можно и нажать на подсказку внизу.',
+  'Bouts-rimés: {w}': 'Буриме: {w}', '📖 Publish': '📖 Опубликовать', 'Publish this quatrain as a work on your page': 'Опубликовать это четверостишие как работу на вашей странице',
+  'Sign in to publish.': 'Войдите, чтобы опубликовать.', 'Write a title.': 'Напишите название.',
   '{n} left': 'осталось {n}', '{n} too many': 'лишних: {n}', 'Syllables per line: ': 'Слогов в строке: ',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.':
     'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Постарайтесь, чтобы у каждой строки был ✓. Tab или → вставляет бледное слово; можно и нажать на подсказку внизу.',
@@ -299,7 +301,7 @@ const RU = {
     'Игра на заданные рифмы. На главной странице — самое новое четверостишие. Оцените его смайликом, а потом добавьте свою версию на те же рифмы, возьмите случайные рифмы или (для авторов) добавьте новый набор рифм. Ваша версия становится новой на главной. Все версии — в ленте, лучшие сверху. Тубрики: +5 за буриме, +3 за новые рифмы, +100 за лучшее буриме недели.',
 
   // ---- replies and email ----
-  '✉ Email me when someone comments on my work or replies to me': '✉ Присылать письмо, когда комментируют мою работу или отвечают мне',
+  '✉ Email me about comments on my work, replies and gifts': '✉ Присылать письма о комментариях к моим работам, ответах и подарках',
   'Answered a member': 'Ответ участнику', 'Deleted an answer': 'Удалён ответ',
   '+3 · answer another member: a reply of 20+ characters, also under your own work (up to 10 a day)':
     '+3 · ответить другому участнику: ответ от 20 символов, в том числе под своей работой (до 10 в день)',
@@ -307,8 +309,8 @@ const RU = {
   'Yes. A reply of 20+ characters to another member gives +3 quills (up to 10 a day), also when you, the author, answer a reader under your own work. A long reply (40+ characters) on another author’s work counts as a review and gives +5 instead.':
     'Да. Ответ от 20 символов другому участнику приносит +3 тубрика (до 10 в день), в том числе когда вы, автор, отвечаете читателю под своей работой. Длинный ответ (от 40 символов) под чужой работой считается отзывом и приносит +5.',
   'Will I know when someone answers me?': 'Узнаю ли я, что мне ответили?',
-  'Yes. When someone comments on your work or replies to your comment, we send you an email (in English and Russian) within a few minutes. You can switch it off in “My profile”.':
-    'Да. Когда кто-то комментирует вашу работу или отвечает на ваш комментарий, через несколько минут мы присылаем письмо (на английском и русском). Отключить можно в «Моём профиле».',
+  'Yes. When someone comments on your work, replies to your comment or gives you quills, we send you an email (in English, Russian and Hebrew) within a minute. You can switch it off in “My profile”.':
+    'Да. Когда кто-то комментирует вашу работу, отвечает на ваш комментарий или дарит вам тубрики, в течение минуты мы присылаем письмо (на английском, русском и иврите). Отключить можно в «Моём профиле».',
 
   // ---- language menu, night mode ----
   'Language': 'Язык', 'Night mode': 'Ночной режим', 'Day mode': 'Дневной режим',
