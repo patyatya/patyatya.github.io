@@ -70,6 +70,26 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
   transition: transform 0.2s, background 0.3s;
 }
 .theme-btn:hover { transform: scale(1.08); }
+/* Language switch: a globe with EN/RU, a small menu under it */
+.lang { position: relative; }
+.lang-btn {
+  height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+}
+.lang-btn:hover { background: var(--plum-soft); }
+.lang-menu {
+  position: absolute; right: 0; top: 48px; z-index: 20; min-width: 140px; padding: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+}
+.lang-menu[hidden] { display: none; }
+.lang-menu button {
+  text-align: left; padding: 8px 12px; border: none; border-radius: 8px; background: none;
+  color: var(--ink); font: inherit; cursor: pointer;
+}
+.lang-menu button:hover { background: var(--plum-soft); }
+.lang-menu button.on { font-weight: 700; color: var(--plum); }
 .theme-btn.spin { animation: theme-spin 0.5s ease; }
 @keyframes theme-spin { from { transform: rotate(-180deg) scale(0.6); } to { transform: rotate(0) scale(1); } }
 body, .card, input, textarea, select { transition: background-color 0.3s, color 0.3s; }

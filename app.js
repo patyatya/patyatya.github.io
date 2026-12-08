@@ -21,14 +21,14 @@ function currentMonth() {
   return `${get('year')}-${get('month')}-01`;
 }
 function fmtMonth(d) {
-  return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
 }
 
 // A week (Monday date 'YYYY-MM-DD') as "8–14 Dec 2026"
 function fmtWeek(d) {
   const a = new Date(d + 'T12:00:00Z');
   const b = new Date(a.getTime() + 6 * 86400000);
-  return a.getUTCDate() + '–' + b.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return a.getUTCDate() + '–' + b.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 // Monday of the current week in Moscow, as 'YYYY-MM-DD'
 function currentWeek() {
@@ -50,20 +50,20 @@ function h(tag, props, ...children) {
     if (v === null || v === undefined || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k.startsWith('on')) el[k] = v;
+    else if (k === 'placeholder' || k === 'title') el[k] = t(String(v));  // interface language (i18n.js)
     else if (k in el && k !== 'list') el[k] = v;
     else el.setAttribute(k, v);
   }
   for (const c of children.flat()) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : document.createTextNode(typeof c === 'string' ? t(c) : String(c)));
   }
   return el;
 }
 
 function fmtDate(s) {
-  return new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(s).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }
-function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
 function avatar(name, size, url) {
   if (url) {
@@ -92,10 +92,10 @@ function show(...nodes) {
 }
 
 function errorBox(error) {
-  return h('p', { class: 'msg' }, 'Something went wrong: ' + (error && error.message ? error.message : error));
+  return h('p', { class: 'msg' }, t('Something went wrong: ') + t(String(error && error.message ? error.message : error)));
 }
 
-function setMsg(el, text, ok) { el.textContent = text; el.classList.toggle('ok', !!ok); }
+function setMsg(el, text, ok) { el.textContent = t(text); el.classList.toggle('ok', !!ok); }
 
 function cleanSearch(s) { return s.replace(/[%_,()]/g, ' ').trim(); }
 
@@ -233,7 +233,7 @@ async function authorsPage() {
     if (error) { list.replaceChildren(errorBox(error)); return; }
     if (!data.length) { list.replaceChildren(h('p', { class: 'empty' }, 'No authors found.')); return; }
     list.replaceChildren(
-      h('p', { class: 'rank' }, plural(count, 'author') + ' in the list'),
+      h('p', { class: 'rank' }, t('{list} in the list', { list: plural(count, 'author') })),
       ...data.map((a, i) => authorRow(a, from + i + 1)),
       pager(count, authorsState.page, (p) => { authorsState.page = p; loadList(); }));
   }
@@ -241,7 +241,7 @@ async function authorsPage() {
 }
 
 function authorRow(a, place) {
-  const meta = [a.birth_year ? 'born ' + a.birth_year : null, a.city].filter(Boolean).join(', ');
+  const meta = [a.birth_year ? t('born {y}', { y: a.birth_year }) : null, a.city].filter(Boolean).join(', ');
   const showSympathy = authorsState.sort === 'sympathy';
   return h('div', { class: 'author-row' },
     h('a', { href: '#/author/' + a.id }, avatar(a.name, null, a.avatar_url)),
@@ -271,7 +271,7 @@ async function worksPage(params) {
   const search = h('input', { placeholder: 'Search by title', value: worksState.q });
   const topicSel = h('select', {},
     h('option', { value: '' }, 'All topics'),
-    ...Object.entries(TOPICS).map(([k, v]) => h('option', { value: k }, 'About ' + v.toLowerCase())));
+    ...Object.entries(TOPICS).map(([k, v]) => h('option', { value: k }, aboutTopic(k, v, true))));
   topicSel.value = topic;
   topicSel.onchange = () => { worksState.page = 1; location.hash = link(genre, topicSel.value); };
   const sort = h('select', {},
@@ -330,9 +330,10 @@ async function refreshBounties() {
 function bountyChip(workId, link = true) {
   const b = BOUNTIES.get(workId);
   if (!b) return null;
-  const text = '💰 ' + b.reward + ' 🪶 for a review';
-  return link ? h('a', { class: 'genre bounty', href: '#/reviews', title: Math.floor(b.remaining / b.reward) + ' paid reviews left' }, text)
-    : h('span', { class: 'genre bounty' }, text + ' · ' + plural(Math.floor(b.remaining / b.reward), 'paid review') + ' left');
+  const text = t('💰 {n} 🪶 for a review', { n: b.reward });
+  const left = t('{left} left', { left: plural(Math.floor(b.remaining / b.reward), 'paid review') });
+  return link ? h('a', { class: 'genre bounty', href: '#/reviews', title: left }, text)
+    : h('span', { class: 'genre bounty' }, text + ' · ' + left);
 }
 
 function workRow(w) {
@@ -341,7 +342,7 @@ function workRow(w) {
     h('div', { class: 'chips' },
       h('a', { href: '#/author/' + w.user_id }, w.author),
       h('span', { class: 'genre' }, GENRES[w.genre] || w.genre),
-      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, 'about ' + (TOPICS[w.topic] || w.topic).toLowerCase()) : null,
+      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, aboutTopic(w.topic, TOPICS[w.topic] || w.topic)) : null,
       w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, '🏆 Contest entry') : null,
       BOUNTIES.has(w.id) ? bountyChip(w.id) : w.wants_reviews ? h('a', { class: 'genre asks', href: '#/reviews' }, '✍ Asks for reviews') : null,
       h('span', {}, fmtDate(w.created_at))),
@@ -386,7 +387,7 @@ async function workPage(id) {
     const paint = (n) => [...stars.children].forEach((b, i) => b.classList.toggle('on', i < n));
     for (let i = 1; i <= 5; i++) {
       stars.append(h('button', {
-        title: i + ' of 5',
+        title: t('{i} of 5', { i }),
         onmouseenter: () => paint(i),
         onmouseleave: () => paint(current),
         onclick: async () => {
@@ -407,9 +408,9 @@ async function workPage(id) {
     class: 'linkbtn',
     onclick: async () => {
       const { error: e } = await db.from('works').update({ wants_reviews: !w.wants_reviews }).eq('id', id);
-      if (e) { alert(e.message); return; }
+      if (e) { alert(t(e.message)); return; }
       w.wants_reviews = !w.wants_reviews;
-      asksBtn.textContent = w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews';
+      asksBtn.textContent = t(w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews');
       loadSidebars();
     },
   }, w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews');
@@ -426,15 +427,15 @@ async function workPage(id) {
     const msg = h('span', { class: 'msg' });
     if (mine && b) {
       bountyBox.replaceChildren(
-        h('b', {}, '💰 You pay ' + b.reward + ' 🪶 for a review'),
-        h('span', {}, ' · ' + b.remaining + ' 🪶 frozen, ' + plural(Math.floor(b.remaining / b.reward), 'review') + ' left '),
+        h('b', {}, t('💰 You pay {n} 🪶 for a review', { n: b.reward })),
+        h('span', {}, t(' · {q} 🪶 frozen, {left} left ', { q: b.remaining, left: plural(Math.floor(b.remaining / b.reward), 'review') })),
         h('button', {
           class: 'linkbtn danger',
           onclick: async () => {
             const { data: back, error: e } = await db.rpc('cancel_bounty', { wid: id });
             if (e) { setMsg(msg, e.message); return; }
-            w.wants_reviews = false; asksBtn.textContent = '✍ Ask for reviews';
-            setMsg(msg, back + ' 🪶 returned to you', true);
+            w.wants_reviews = false; asksBtn.textContent = t('✍ Ask for reviews');
+            setMsg(msg, t('{n} 🪶 returned to you', { n: back }), true);
             drawAccount(); loadSidebars(); drawBounty();
           },
         }, 'Cancel and get the rest back'), msg, paidLine);
@@ -453,7 +454,7 @@ async function workPage(id) {
           onclick: async () => {
             const { error: e } = await db.rpc('offer_bounty', { wid: id, reward: Number(reward.value), reviews: Number(count.value) });
             if (e) { setMsg(msg, e.message); return; }
-            w.wants_reviews = true; asksBtn.textContent = '✍ Stop asking for reviews';
+            w.wants_reviews = true; asksBtn.textContent = t('✍ Stop asking for reviews');
             drawAccount(); loadSidebars(); drawBounty();
           },
         }, 'Offer'), msg,
@@ -474,13 +475,13 @@ async function workPage(id) {
   const adBtn = h('button', { class: 'linkbtn' }, '📣 Announce on the main page (30 🪶)');
   if (mine) {
     db.from('announcements').select('ends_at').eq('work_id', id).gt('ends_at', new Date().toISOString()).maybeSingle()
-      .then(({ data }) => { if (data) { adBtn.disabled = true; adBtn.textContent = '📣 Announced until ' + new Date(data.ends_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } });
+      .then(({ data }) => { if (data) { adBtn.disabled = true; adBtn.textContent = t('📣 Announced until {d}', { d: new Date(data.ends_at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); } });
     adBtn.onclick = async () => {
-      if (!confirm('Spend 30 quills to show this work on the main page for 24 hours?')) return;
+      if (!confirm(t('Spend 30 quills to show this work on the main page for 24 hours?'))) return;
       const { data: until, error: e } = await db.rpc('announce_work', { wid: id });
       if (e) { setMsg(adMsg, e.message); return; }
       adBtn.disabled = true;
-      adBtn.textContent = '📣 Announced until ' + new Date(until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      adBtn.textContent = t('📣 Announced until {d}', { d: new Date(until).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
       setMsg(adMsg, '');
       drawAccount(); loadBanner();
     };
@@ -492,9 +493,9 @@ async function workPage(id) {
     h('button', {
       class: 'linkbtn danger',
       onclick: async () => {
-        if (!confirm('Delete this work forever? Its comments and ratings will be deleted too.')) return;
+        if (!confirm(t('Delete this work forever? Its comments and ratings will be deleted too.'))) return;
         const { error: e } = await db.from('works').delete().eq('id', id);
-        if (e) alert(e.message); else location.hash = '#/author/' + me.id;
+        if (e) alert(t(e.message)); else location.hash = '#/author/' + me.id;
       },
     }, '🗑 Delete')) : null;
 
@@ -535,7 +536,7 @@ async function workPage(id) {
           canDelete ? h('button', {
             class: 'linkbtn danger', style: 'margin-left:8px',
             onclick: async () => {
-              if (!c.parent_id && !confirm('Delete this comment? The replies to it will be deleted too.')) return;
+              if (!c.parent_id && !confirm(t('Delete this comment? The replies to it will be deleted too.'))) return;
               await db.from('comments').delete().eq('id', c.id); loadComments(); loadSidebars(); drawBounty(); drawAccount();
             },
           }, 'delete') : null),
@@ -545,7 +546,7 @@ async function workPage(id) {
 
   // One form maker for new comments and for replies
   function commentFormFor(parentId, parentName, done) {
-    const ta = h('textarea', { placeholder: parentId ? 'Reply to ' + parentName + '...' : 'Write a comment...', maxLength: 3000, required: true });
+    const ta = h('textarea', { placeholder: parentId ? t('Reply to {name}...', { name: parentName }) : 'Write a comment...', maxLength: 3000, required: true });
     const msg = h('p', { class: 'msg' });
     const btn = h('button', { class: 'btn teal' + (parentId ? ' small' : ''), type: 'submit' }, parentId ? 'Send reply' : 'Send comment');
     return h('form', {
@@ -578,8 +579,8 @@ async function workPage(id) {
     h('div', { class: 'chips' },
       h('a', { href: '#/author/' + w.user_id }, h('b', {}, authorName)),
       h('span', { class: 'genre' }, GENRES[w.genre] || w.genre),
-      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, 'about ' + (TOPICS[w.topic] || w.topic).toLowerCase()) : null,
-      w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, '🏆 Contest entry, ' + fmtMonth(w.contest_month)) : null,
+      w.topic ? h('a', { class: 'genre topic', href: '#/works?topic=' + w.topic }, aboutTopic(w.topic, TOPICS[w.topic] || w.topic)) : null,
+      w.contest_month ? h('a', { class: 'genre contest', href: '#/contests?month=' + w.contest_month }, t('🏆 Contest entry, {m}', { m: fmtMonth(w.contest_month) })) : null,
       w.wants_reviews && !mine ? h('span', { class: 'genre asks' }, '✍ The author asks for reviews') : null,
       h('span', {}, fmtDate(w.created_at)),
       h('span', {}, '👁 ' + plural(w.views, 'read'))),
@@ -608,9 +609,9 @@ async function authorPage(id) {
   const mine = me && me.id === id;
   const badgeList = [
     ...(wins || []).map((b) => h('a', { class: 'badge', href: '#/contests?month=' + b.month, title: 'Winner' },
-      '🏆 ' + (b.kind === 'reviews' ? 'Review champion' : 'Contest winner') + ', ' + fmtMonth(b.month))),
-    ...(weeks || []).map((wk) => h('a', { class: 'badge', href: '#/contests', title: wk.n_comments + ' comments that week' },
-      '💬 Commentator of the week, ' + fmtWeek(wk.week))),
+      t(b.kind === 'reviews' ? '🏆 Review champion, {m}' : '🏆 Contest winner, {m}', { m: fmtMonth(b.month) }))),
+    ...(weeks || []).map((wk) => h('a', { class: 'badge', href: '#/contests', title: t('{c} that week', { c: plural(wk.n_comments, 'comment') }) },
+      t('💬 Commentator of the week, {w}', { w: fmtWeek(wk.week) }))),
   ];
   const badges = badgeList.length ? h('div', { class: 'badges' }, ...badgeList) : null;
 
@@ -621,16 +622,16 @@ async function authorPage(id) {
     const note = h('input', { maxLength: 300, placeholder: 'A few kind words (optional)' });
     const msg = h('span', { class: 'msg' });
     const form = h('div', { class: 'gift-box', hidden: true },
-      h('b', {}, '🎁 Give '), amount, h('span', {}, ' 🪶 to ' + a.name), note,
+      h('b', {}, '🎁 Give '), amount, h('span', {}, t(' 🪶 to {name}', { name: a.name })), note,
       h('button', {
         class: 'btn teal small',
         onclick: async () => {
           const n = Number(amount.value);
           if (!(n >= 1)) { setMsg(msg, 'Give at least 1 quill'); return; }
-          if (!confirm('Give ' + n + ' quills to ' + a.name + '?')) return;
+          if (!confirm(t('Give {n} quills to {name}?', { n, name: a.name }))) return;
           const { error: e } = await db.rpc('give_quills', { to_uid: id, amount: n, note: note.value.trim() || null });
           if (e) { setMsg(msg, e.message); return; }
-          note.value = ''; setMsg(msg, n + ' 🪶 sent. ' + a.name + ' will see your gift in the wallet.', true);
+          note.value = ''; setMsg(msg, t('{n} 🪶 sent. {name} will see your gift in the wallet.', { n, name: a.name }), true);
           drawAccount();
         },
       }, 'Give'), msg);
@@ -640,7 +641,7 @@ async function authorPage(id) {
   const colBox = cols && cols.length
     ? h('div', { class: 'shelf' }, ...cols.map(collectionCover))
     : h('p', { class: 'rank' }, mine ? 'No collections yet. Gather your works into a small book.' : 'No collections yet.');
-  const meta = [a.birth_year ? 'born ' + a.birth_year : null, a.city, 'member since ' + fmtDate(a.created_at)].filter(Boolean).join(' · ');
+  const meta = [a.birth_year ? t('born {y}', { y: a.birth_year }) : null, a.city, t('member since {d}', { d: fmtDate(a.created_at) })].filter(Boolean).join(' · ');
 
   show(
     h('div', { class: 'author-head' },
@@ -696,9 +697,9 @@ async function writePage(editId) {
     ]);
     if (theme) {
       contestBox = entered
-        ? h('p', { class: 'rank' }, '🏆 You already entered the contest “' + theme.title + '” this month.')
+        ? h('p', { class: 'rank' }, t('🏆 You already entered the contest “{t}” this month.', { t: t(theme.title) }))
         : h('label', { class: 'check' }, enter,
-            h('span', {}, h('b', {}, '🏆 Submit to the contest of the month: “' + theme.title + '”'),
+            h('span', {}, h('b', {}, t('🏆 Submit to the contest of the month: “{t}”', { t: t(theme.title) })),
               h('br'), theme.description, ' One entry per author per month.'));
     }
   }
@@ -777,9 +778,9 @@ async function contestsPage(params) {
   // Archive: month -> winners
   const byMonth = {};
   for (const w of winners || []) (byMonth[w.month] = byMonth[w.month] || []).push(w);
-  const archive = (themes || []).filter((t) => t.month !== now).map((t) => h('li', {},
-    h('a', { href: '#/contests?month=' + t.month }, fmtMonth(t.month) + ': ' + t.title),
-    h('span', { class: 'sub' }, (byMonth[t.month] || []).map((w) =>
+  const archive = (themes || []).filter((th) => th.month !== now).map((th) => h('li', {},
+    h('a', { href: '#/contests?month=' + th.month }, fmtMonth(th.month) + ': ' + t(th.title)),
+    h('span', { class: 'sub' }, (byMonth[th.month] || []).map((w) =>
       (w.kind === 'reviews' ? '✍ ' : '🏆 ') + w.name + (w.title ? ' (“' + w.title + '”)' : '')).join(' · ') || 'no winner')));
 
   show(
@@ -787,7 +788,8 @@ async function contestsPage(params) {
       h('a', { class: isNow ? 'active' : '', href: '#/contests' }, 'This month'),
       !isNow ? h('a', { class: 'active', href: '#/contests?month=' + month }, fmtMonth(month)) : null),
     h('div', { class: 'contest-card' },
-      h('small', {}, (isNow ? 'Contest of the month · ' : 'Contest · ') + fmtMonth(month) + (isNow ? ' · ' + plural(left, 'day') + ' left' : ' · finished')),
+      h('small', {}, isNow ? t('Contest of the month · {m} · {left} left', { m: fmtMonth(month), left: plural(left, 'day') })
+        : t('Contest · {m} · finished', { m: fmtMonth(month) })),
       h('h2', {}, theme ? theme.title : 'Contest'),
       h('p', {}, theme ? theme.description : ''),
       isNow ? h('a', { class: 'btn', href: '#/write' }, 'Take part: publish your entry') : null),
@@ -815,11 +817,11 @@ async function weeklyBlock() {
   const left = hoursLeft > 48 ? plural(Math.floor(hoursLeft / 24), 'day') : plural(hoursLeft, 'hour');
   return h('div', {},
     h('h3', {}, '💬 Commentator of the week · 200 🪶'),
-    h('p', { class: 'rank' }, 'Every week (Monday to Sunday, Moscow time) the member with the most comments of 40+ characters ' +
-      'on other authors’ works gets 200 quills automatically. Replies count too. This week: ' + fmtWeek(week) + ', ' + left + ' left.'),
+    h('p', { class: 'rank' }, t('Every week (Monday to Sunday, Moscow time) the member with the most comments of 40+ characters ' +
+      'on other authors’ works gets 200 quills automatically. Replies count too. This week: {w}, {left} left.', { w: fmtWeek(week), left })),
     h('ol', { class: 'side-list plain' }, ...(now && now.length ? now.map((r, i) => h('li', {},
       h('b', {}, (i + 1) + '. '), h('a', { href: '#/author/' + r.user_id }, r.name),
-      h('span', { class: 'rank' }, ' — ' + plural(r.n_comments, 'comment') + (i === 0 ? ' · leads now' : '')))) :
+      h('span', { class: 'rank' }, ' — ' + plural(r.n_comments, 'comment') + (i === 0 ? t(' · leads now') : '')))) :
       [h('li', { class: 'rank' }, 'No comments this week yet. Be the first!')])),
     past && past.length ? h('p', { class: 'rank' }, 'Past winners: ',
       ...past.flatMap((c, i) => [i ? ' · ' : '', fmtWeek(c.week) + ' ', h('a', { href: '#/author/' + c.user_id }, c.name), ' (' + c.n_comments + ')'])) : null);
@@ -868,15 +870,15 @@ async function walletPage() {
       const sent = r.reason === 'gift sent';
       const other = sent ? g.taker : g.giver;
       return { when: r.created_at, amount: r.amount, href: '#/author/' + (sent ? g.to_user : g.from_user),
-        text: (sent ? '🎁 Gift to ' : '🎁 Gift from ') + (other ? other.name : 'a former member') + (g.note ? ': “' + g.note + '”' : '') };
+        text: t(sent ? '🎁 Gift to {name}' : '🎁 Gift from {name}', { name: other ? other.name : t('a former member') }) + (g.note ? ': “' + g.note + '”' : '') };
     }
     return { when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason,
       href: WORK_REF.includes(r.reason) && r.ref_id ? '#/work/' + r.ref_id : null };
   }
   const history = [
     ...(rows || []).map(ledgerItem),
-    ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: (w.kind === 'reviews' ? 'Review champion, ' : 'Contest winner, ') + fmtMonth(w.month), href: w.work_id ? '#/work/' + w.work_id : null })),
-    ...(weeks || []).map((wk) => ({ when: wk.week, amount: 200, text: '💬 Commentator of the week, ' + fmtWeek(wk.week) + ' (' + plural(wk.n_comments, 'comment') + ')', href: '#/contests' })),
+    ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: t(w.kind === 'reviews' ? 'Review champion, {m}' : 'Contest winner, {m}', { m: fmtMonth(w.month) }), href: w.work_id ? '#/work/' + w.work_id : null })),
+    ...(weeks || []).map((wk) => ({ when: wk.week, amount: 200, text: t('💬 Commentator of the week, {w} ({c})', { w: fmtWeek(wk.week), c: plural(wk.n_comments, 'comment') }), href: '#/contests' })),
   ].sort((a, b) => (a.when < b.when ? 1 : -1));
 
   show(
@@ -887,7 +889,7 @@ async function walletPage() {
     ads && ads.length ? h('h3', {}, '📣 My announcements now') : null,
     ads && ads.length ? h('ul', { class: 'side-list' }, ...ads.map((a) => h('li', {},
       h('a', { href: '#/work/' + a.work_id }, a.works ? a.works.title : 'work'),
-      h('span', { class: 'sub' }, 'until ' + new Date(a.ends_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))))) : null,
+      h('span', { class: 'sub' }, t('until {d}', { d: new Date(a.ends_at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }))))) : null,
     h('h3', {}, 'History'),
     history.length ? h('div', { class: 'ledger' }, ...history.map((x) => h('div', { class: 'ledger-row' },
       h('span', { class: 'rank' }, fmtDate(x.when)),
@@ -956,7 +958,7 @@ async function collectionPage(id) {
           h('button', {
             class: 'linkbtn danger',
             onclick: async () => {
-              if (!confirm('Delete this collection? The works themselves stay.')) return;
+              if (!confirm(t('Delete this collection? The works themselves stay.'))) return;
               await db.from('collections').delete().eq('id', c.id);
               location.hash = '#/author/' + c.user_id;
             },
@@ -1141,7 +1143,7 @@ function drawAccount() {
   if (me) {
     const name = myProfile ? myProfile.name : me.email;
     const purse = h('a', { class: 'purse', href: '#/wallet', title: 'My quills' }, '🪶 …');
-    box.replaceChildren('Hi, ', h('a', { href: '#/author/' + me.id }, h('b', {}, name)),
+    box.replaceChildren(t('Hi, '), h('a', { href: '#/author/' + me.id }, h('b', {}, name)),
       h('span', { class: 'dot' }, '•'), purse,
       h('span', { class: 'dot' }, '•'),
       h('button', { class: 'linkbtn', onclick: () => db.auth.signOut() }, 'Sign out'));
@@ -1165,7 +1167,7 @@ async function loadSidebars() {
       h('span', { class: 'sub' }, w.author + ' · 💬 ' + w.n_comments + (pay(w) ? ' · 💰 ' + pay(w) + ' 🪶' : '')))) : [h('li', { class: 'sub' }, 'Nobody asks right now')]));
   $('side-cols').replaceChildren(...(cols && cols.length ? cols.map((c) =>
     h('li', {}, h('a', { href: '#/collection/' + c.id }, c.title), h('span', { class: 'sub' }, c.profiles ? c.profiles.name : ''))) : [h('li', { class: 'sub' }, 'No collections yet')]));
-  if (theme) $('side-contest').textContent = theme.title;
+  if (theme) $('side-contest').textContent = t(theme.title);
 
   const [{ data: authors }, { data: read }, { data: comments }] = await Promise.all([
     db.from('profiles').select('id, name, created_at').order('created_at', { ascending: false }).limit(5),
@@ -1174,7 +1176,7 @@ async function loadSidebars() {
   ]);
   const none = (t) => [h('li', { class: 'sub' }, t)];
   $('side-authors').replaceChildren(...(authors && authors.length ? authors.map((a) =>
-    h('li', {}, h('a', { href: '#/author/' + a.id }, a.name), h('span', { class: 'sub' }, 'joined ' + fmtDate(a.created_at)))) : none('Nobody yet')));
+    h('li', {}, h('a', { href: '#/author/' + a.id }, a.name), h('span', { class: 'sub' }, t('joined {d}', { d: fmtDate(a.created_at) })))) : none('Nobody yet')));
   $('side-read').replaceChildren(...(read && read.length ? read.map((w) =>
     h('li', {}, h('a', { href: '#/work/' + w.id }, w.title), h('span', { class: 'sub' }, w.author + ' · 👁 ' + w.views))) : none('Nothing yet')));
   $('side-comments').replaceChildren(...(comments && comments.length ? comments.map((c) =>
@@ -1191,7 +1193,7 @@ async function loadBanner() {
   const { data: fresh } = await db.from('work_stats').select('id, title, author').order('created_at', { ascending: false }).limit(5);
   const data = ads && ads.length ? ads : fresh;
   if (!data || !data.length) return;
-  $('banner-label').textContent = ads && ads.length ? '📣 Announcement' : 'Publication';
+  $('banner-label').textContent = t(ads && ads.length ? '📣 Announcement' : 'Publication');
   let i = 0;
   const draw = () => {
     const w = data[i % data.length];
