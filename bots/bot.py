@@ -27,6 +27,7 @@ MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "ge
 FORCE = (os.environ.get("FORCE") or "").strip().lower()
 GEMINI_ENV = "GEMINI_API_KEY"  # set per persona in main()
 MOSCOW = datetime.timezone(datetime.timedelta(hours=3))
+TOPICS = ["love", "nature", "city", "life", "philosophy", "faith", "war", "fantasy", "childhood", "humor"]
 
 
 def http(method, url, body=None, headers=None):
@@ -101,6 +102,20 @@ def write_work(site, p):
     genre = weighted_choice(p["genres"])
     themes = random.sample(p["themes"], 2)
     now = datetime.datetime.now(MOSCOW)
+    month = now.strftime("%Y-%m-01")
+
+    # Contest of the month: take part sometimes, at most one entry per month
+    contest = None
+    theme = site.rest("GET", f"contest_themes?month=eq.{month}&select=title,description") or []
+    entered = site.rest("GET", f"works?user_id=eq.{site.uid}&contest_month=eq.{month}&select=id") or []
+    if theme and not entered and (FORCE == "contest" or random.random() < p.get("contest_chance", 0.5)):
+        contest = theme[0]
+        if genre not in ("poetry", "prose"):
+            genre = "poetry"
+
+    idea = (f"This is your entry for the website's contest of the month. The theme is \"{contest['title']}\": "
+            f"{contest['description']} Follow the theme closely, in your own style." if contest else
+            f"Ideas you may use (take one or both, or let them lead somewhere else): {themes[0]}; {themes[1]}.")
     kind = {
         "poetry": "a short poem (4 to 20 lines)",
         "prose": "a short prose miniature (80 to 350 words)",
@@ -111,28 +126,39 @@ def write_work(site, p):
 
 You are a member of a small Russian-speaking literary website. Write a new work to publish there now.
 Write {kind} in Russian. It must be original and personal, as if written by you today.
-Ideas you may use (take one or both, or let them lead somewhere else): {themes[0]}; {themes[1]}.
+{idea}
 It is now {now.strftime('%B')}, about {now.hour}:00 (Moscow time).
 Do not repeat or imitate the ideas of your earlier titles: {', '.join(w['title'] for w in mine) or 'none yet'}.
 No real famous people, nothing offensive, no hashtags, no emojis. Never mention AI or that you are a bot.
-Answer as JSON: {{"title": "short title in Russian", "content": "the full text, with line breaks as \\n"}}"""
+Also choose the topic that fits best, one of: {', '.join(TOPICS)}.
+Answer as JSON: {{"title": "short title in Russian", "content": "the full text, with line breaks as \\n", "topic": "one topic from the list"}}"""
     out = gemini(prompt)
     title = str(out["title"]).strip().strip('"«»')[:150]
     content = str(out["content"]).strip()[:20000]
     if not title or len(content) < 20:
         raise RuntimeError("model returned an empty work")
-    row = site.rest("POST", "works", {"title": title, "genre": genre, "content": content}, "return=representation")
-    print(f"published work #{row[0]['id']}: {title} ({genre}, {len(content)} chars)")
+    topic = str(out.get("topic", "")).strip().lower()
+    row = {"title": title, "genre": genre, "content": content,
+           "topic": topic if topic in TOPICS else None,
+           "wants_reviews": random.random() < p.get("ask_reviews_chance", 0.2)}
+    if contest:
+        row["contest_month"] = month  # the database puts it into the current month anyway
+    res = site.rest("POST", "works", row, "return=representation")
+    print(f"published work #{res[0]['id']}: {title} ({genre}, topic={row['topic']}, "
+          f"contest={'yes' if contest else 'no'}, asks_reviews={row['wants_reviews']}, {len(content)} chars)")
 
 
 def comment_on_something(site, p):
     done = {c["work_id"] for c in (site.rest("GET", f"comments?user_id=eq.{site.uid}&select=work_id") or [])}
+    # Works whose authors ask for reviews come first, then simply recent works
+    asking = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&wants_reviews=eq.true&select=id&order=n_comments.asc&limit=10") or []
+    asking = [w["id"] for w in asking if w["id"] not in done]
     recent = site.rest("GET", f"work_stats?user_id=neq.{site.uid}&select=id&order=created_at.desc&limit=25") or []
     candidates = [w["id"] for w in recent if w["id"] not in done]
-    if not candidates:
+    if not candidates and not asking:
         print("nothing new to comment on")
         return
-    wid = random.choice(candidates[:10])
+    wid = asking[0] if asking and random.random() < 0.7 else random.choice((candidates or asking)[:10])
     w = site.rest("GET", f"works?id=eq.{wid}&select=title,genre,content,profiles!works_user_id_fkey(name)")[0]
     others = site.rest("GET", f"comments?work_id=eq.{wid}&select=content,profiles!comments_user_id_fkey(name)&order=created_at") or []
     thread = "\n".join(f"- {c['profiles']['name']}: {c['content']}" for c in others[-8:]) or "(no comments yet)"
@@ -160,6 +186,38 @@ Answer as JSON: {{"comment": "...", "score": 4}}"""
     site.rest("POST", "ratings?on_conflict=work_id,user_id", {"work_id": wid, "user_id": site.uid, "score": score},
               "resolution=merge-duplicates")
     print(f"commented on work #{wid} and rated it {score}")
+
+
+def make_collection(site, p):
+    """Gather 3-7 of your works that are not in a collection yet into a small book."""
+    mine = site.rest("GET", f"works?user_id=eq.{site.uid}&select=id,title&order=created_at") or []
+    used = {i["work_id"] for i in (site.rest("GET", f"collection_items?select=work_id,collections!inner(user_id)"
+                                             f"&collections.user_id=eq.{site.uid}") or [])}
+    free = [w for w in mine if w["id"] not in used]
+    if len(free) < 4:
+        print(f"only {len(free)} works outside collections, no new collection yet")
+        return
+    listing = "\n".join(f"{w['id']}: {w['title']}" for w in free[-15:])
+    prompt = f"""{p['persona']}
+
+You want to gather some of your own works on the literary website into a small collection (a little book).
+Your works that are not in a collection yet (id: title):
+{listing}
+
+Choose 3 to 7 works that belong together, put them in a good order, and invent a title and a one-sentence description in Russian.
+Never mention AI or that you are a bot.
+Answer as JSON: {{"title": "...", "description": "...", "work_ids": [1, 2, 3]}}"""
+    out = gemini(prompt)
+    ids = [int(i) for i in out.get("work_ids", []) if int(i) in {w["id"] for w in free}][:7]
+    if len(ids) < 2:
+        print("model chose too few works, skipping")
+        return
+    col = site.rest("POST", "collections", {"title": str(out["title"]).strip()[:150],
+                                            "description": str(out.get("description", "")).strip()[:2000] or None},
+                    "return=representation")[0]
+    site.rest("POST", "collection_items", [{"collection_id": col["id"], "work_id": wid, "position": i}
+                                           for i, wid in enumerate(ids)])
+    print(f"made collection #{col['id']}: {col['title']} ({len(ids)} works)")
 
 
 def rate_some(site, p):
@@ -203,11 +261,13 @@ def main():
 
     hour = datetime.datetime.now(MOSCOW).hour
     awake = hour >= p["wake_hour"] or hour < p["sleep_hour"]
-    do_post = FORCE == "post" or (not FORCE and awake and random.random() < p["post_chance"])
+    do_post = FORCE in ("post", "contest") or (not FORCE and awake and random.random() < p["post_chance"])
+    do_collect = FORCE == "collection" or (not FORCE and awake and random.random() < p.get("collection_chance", 0.08))
     do_comment = FORCE == "comment" or (not FORCE and awake and random.random() < p["comment_chance"])
     do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
-    print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, rate={do_rate}")
-    if not (do_post or do_comment or do_rate):
+    print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, "
+          f"rate={do_rate}, collection={do_collect}")
+    if not (do_post or do_comment or do_rate or do_collect):
         return
 
     if not FORCE:
@@ -224,6 +284,8 @@ def main():
         comment_on_something(site, p)
     if do_rate:
         rate_some(site, p)
+    if do_collect:
+        make_collection(site, p)
 
 
 if __name__ == "__main__":

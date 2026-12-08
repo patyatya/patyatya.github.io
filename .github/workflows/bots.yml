@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: 'post = publish a work now, comment = comment now, rate = rate now, empty = normal random behaviour'
+        description: 'post = publish a work now, comment = comment now, rate = rate now, contest = contest entry now, collection = make a collection now, empty = normal random behaviour'
         required: false
         default: ''
       only:
