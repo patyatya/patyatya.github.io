@@ -661,7 +661,7 @@ async function contestsPage(params) {
 // ---------- page: wallet (quills) ----------
 const REASONS = {
   'publication': 'Published a work', 'publication deleted': 'Deleted a work',
-  'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work',
+  'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work', 'gift': 'Gift from the administration',
 };
 
 async function walletPage() {
