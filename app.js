@@ -902,41 +902,48 @@ const BURIME_SIZE = 'burime-size';
 // Word hints (verse trainer, step 3): a tiny bigram model learned from classic poetry
 // (model/ru.json, en.json, he.json; built by tools/build_model.py). It runs in the visitor's browser.
 // w = words (most frequent first), s = words that often start a line, n[i] = likely words after w[i].
+// t = {'i,j': [...]}: likely words after the pair w[i] w[j] (trigrams). English has two files:
+// en.json looks at 1 previous word, en3.json at 2. Russian and Hebrew files have both; depth 1 just ignores t.
 const HINT_MODELS = {};
-function hintModel(lang) {
-  if (!HINT_MODELS[lang]) {
-    HINT_MODELS[lang] = fetch('model/' + lang + '.json?v=3').then((r) => r.json()).then((m) => {
+const HINT_DEPTH = 'hint-depth-';                         // + lang: '1' or '2'
+function hintDepth(lang) { return +(localStorage.getItem(HINT_DEPTH + lang) || (lang === 'en' ? 1 : 2)); }
+function hintModel(lang, depth) {
+  const file = lang === 'en' && depth === 2 ? 'en3' : lang;
+  if (!HINT_MODELS[file]) {
+    HINT_MODELS[file] = fetch('model/' + file + '.json?v=4').then((r) => r.json()).then((m) => {
       m.index = new Map(m.w.map((w, i) => [w, i]));
-      m.noSyl = lang === 'he';   // Hebrew without niqqud: syllables cannot be counted, so no syllable filter
       return m;
     }).catch(() => null);
   }
-  return HINT_MODELS[lang];
+  return HINT_MODELS[file];
 }
-// Up to `max` words that may come next and still fit into `room` syllables.
+// Hebrew lines are measured in words (no vowels in writing, so no syllables)
+function wordCount(s) { return (String(s).match(/[\p{L}'"\u05F3\u05F4-]+/gu) || []).length; }
+// Up to `max` words that may come next and still fit into `room` units (syllables, or words in Hebrew).
 // First the words that usually follow the previous word; if there are too few (a rare word),
 // the most common words of the language fill the list, so hints never vanish.
 // Words in `used` (already in the quatrain) go to the end, so four lines do not get the same hints.
-function wordHints(m, text, room, max = 5, used = new Set()) {
-  const all = wordHintsRaw(m, text, room, max * 4);
+function wordHints(m, text, room, max = 5, used = new Set(), count = syllables, depth = 2) {
+  const all = wordHintsRaw(m, text, room, max * 4, count, depth);
   const fresh = all.words.filter((w) => !used.has(w)), old = all.words.filter((w) => used.has(w));
   return { prefix: all.prefix, words: fresh.concat(old).slice(0, max) };
 }
-function wordHintsRaw(m, text, room, max) {
+function wordHintsRaw(m, text, room, max, count, depth) {
   const low = text.toLowerCase().replace(/ё/g, 'е');
   const words = low.match(/[\p{L}'-]+/gu) || [];
   const typing = /[\p{L}'-]$/u.test(low);                 // in the middle of a word?
   const prefix = typing ? words[words.length - 1] : '';
   const prevWord = typing ? words[words.length - 2] : words[words.length - 1];
   const prev2 = typing ? words[words.length - 3] : words[words.length - 2];
-  const left = room + (prefix ? syllables(prefix) : 0);  // the word being typed is replaced as a whole
+  const left = room + (prefix ? count(prefix) : 0);      // the word being typed is replaced as a whole
   const out = [];
   const add = (i) => {
     const w = m.w[i];
-    if (out.length < max && w !== prefix && w.startsWith(prefix) && !out.includes(w) && (m.noSyl || (syllables(w) <= left && syllables(w) > 0))) out.push(w);
+    const c = count(w);
+    if (out.length < max && w !== prefix && w.startsWith(prefix) && !out.includes(w) && c > 0 && c <= left) out.push(w);
   };
   // 1) after the two previous words (trigram), 2) after the previous word, 3) common words
-  if (m.t && prev2 !== undefined && m.index.has(prev2) && m.index.has(prevWord)) {
+  if (depth === 2 && m.t && prev2 !== undefined && m.index.has(prev2) && m.index.has(prevWord)) {
     const tri = m.t[m.index.get(prev2) + ',' + m.index.get(prevWord)];
     if (tri) tri.forEach(add);
   }
@@ -949,15 +956,19 @@ function wordHintsRaw(m, text, room, max) {
 // Window 2: write your version on four rhymes
 function burimeForm(rhymes, onDone, draftLines) {
   let r = [...rhymes];
-  let size = +localStorage.getItem(BURIME_SIZE) || 8;
+  const lang = burimeLang(rhymes);
+  const rtl = lang === 'he';                             // Hebrew: right to left, lines measured in words
+  const count = rtl ? wordCount : syllables;
+  const sizeKey = BURIME_SIZE + (rtl ? '-he' : '');
+  let size = +localStorage.getItem(sizeKey) || (rtl ? 7 : 8);
+  let depth = hintDepth(lang);
   // no placeholder: the pale word hint is drawn in the empty line instead
   const inputs = [0, 1, 2, 3].map((i) => h('input', { maxLength: 50, value: draftLines ? draftLines[i] || '' : '', 'aria-label': t('Line {n}', { n: i + 1 }) }));
   const tags = [0, 1, 2, 3].map(() => h('b', { class: 'rhyme' }));
-  // Under each line: ● = a syllable you wrote, x = a syllable still to write, ◆ = the rhyme word's syllables
+  // Under each line: ● = a syllable (Hebrew: a word) you wrote, x = still to write, ◆ = the rhyme word
   const meters = [0, 1, 2, 3].map(() => h('div', { class: 'meter' }));
   const meter = (i) => {
-    if (noMeter) return;
-    const typed = syllables(inputs[i].value), rh = syllables(r[i]), left = size - rh - typed;
+    const typed = count(inputs[i].value), rh = count(r[i]), left = size - rh - typed;
     meters[i].replaceChildren(
       h('span', { class: 'm-done' }, '●'.repeat(typed)),
       h('span', { class: 'm-left' }, 'x'.repeat(Math.max(left, 0))),
@@ -970,9 +981,7 @@ function burimeForm(rhymes, onDone, draftLines) {
   const hintBoxes = [0, 1, 2, 3].map(() => h('div', { class: 'hints' }));
   const ghosts = [0, 1, 2, 3].map(() => h('div', { class: 'line-ghost', 'aria-hidden': 'true' }));
   const tails = ['', '', '', ''];
-  const last = inputs.map((x) => x.value);               // last accepted text (for the syllable limit)
-  const lang = burimeLang(rhymes);
-  const noMeter = lang === 'he';                         // Hebrew: no syllable strip and no limit, only word hints
+  const last = inputs.map((x) => x.value);               // last accepted text (for the length limit)
   // never cut a word in half at the 50-character limit: cut at the last space instead
   const fit50 = (v) => {
     if (v.length <= 50) return v;
@@ -982,14 +991,14 @@ function burimeForm(rhymes, onDone, draftLines) {
   };
   const setLine = (i, v) => { inputs[i].value = fit50(v.replace(/\s+/g, ' ').replace(/^\s/, '')); last[i] = inputs[i].value; meter(i); hints(i); };
   const hints = async (i) => {
-    const m = await hintModel(lang);
+    const m = await hintModel(lang, depth);
     hintBoxes.forEach((b, j) => { if (j !== i) b.replaceChildren(); });
     ghosts.forEach((g, j) => { if (j !== i) { g.replaceChildren(); tails[j] = ''; } });
     if (!m) return;
     const v = inputs[i].value;
-    const room = size - syllables(r[i]) - syllables(v);
+    const room = size - count(r[i]) - count(v);
     const used = new Set(inputs.flatMap((x) => x.value.toLowerCase().replace(/ё/g, 'е').match(/[\p{L}'-]+/gu) || []));
-    const hint = wordHints(m, v, room, 3, used), prefix = hint.prefix;
+    const hint = wordHints(m, v, room, 3, used, count, depth), prefix = hint.prefix;
     // a capital letter at the start of the line and after . ! ? …
     const before = prefix ? v.slice(0, v.length - prefix.length) : v;
     const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);
@@ -1014,9 +1023,9 @@ function burimeForm(rhymes, onDone, draftLines) {
   const paint = () => { tags.forEach((tg, i) => { tg.textContent = r[i]; }); [0, 1, 2, 3].forEach(meter); };
   inputs.forEach((inp, i) => {
     inp.addEventListener('input', () => {
-      // do not let the line grow past the syllable limit (deleting is always allowed)
-      const v = inp.value, max = size - syllables(r[i]), n = syllables(v);
-      if (!noMeter && n > max && n > syllables(last[i])) {
+      // do not let the line grow past the limit (deleting is always allowed)
+      const v = inp.value, max = size - count(r[i]), n = count(v);
+      if (n > max && n > count(last[i])) {
         const pos = Math.max(0, inp.selectionStart - (v.length - last[i].length));
         inp.value = last[i]; inp.setSelectionRange(pos, pos);
         meters[i].classList.remove('full'); void meters[i].offsetWidth; meters[i].classList.add('full');
@@ -1026,7 +1035,7 @@ function burimeForm(rhymes, onDone, draftLines) {
     });
     inp.addEventListener('keydown', (ev) => {
       const atEnd = inp.selectionStart === inp.value.length;
-      const forward = noMeter ? 'ArrowLeft' : 'ArrowRight';   // right to left in Hebrew
+      const forward = rtl ? 'ArrowLeft' : 'ArrowRight';      // right to left in Hebrew
       if (tails[i] && atEnd && ((ev.key === 'Tab' && !ev.shiftKey) || ev.key === forward)) {
         ev.preventDefault();
         setLine(i, inp.value + tails[i] + ' ');
@@ -1038,18 +1047,24 @@ function burimeForm(rhymes, onDone, draftLines) {
     inp.addEventListener('blur', () => { ghosts[i].replaceChildren(); tails[i] = ''; });
   });
   const sizeSel = h('select', {
-    onchange: () => { size = +sizeSel.value; localStorage.setItem(BURIME_SIZE, size); paint(); },
-  }, ...[5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => h('option', { value: n }, String(n))));
+    onchange: () => { size = +sizeSel.value; localStorage.setItem(sizeKey, size); paint(); },
+  }, ...(rtl ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [5, 6, 7, 8, 9, 10, 11, 12, 13]).map((n) => h('option', { value: n }, String(n))));
   sizeSel.value = String(size);
+  // which model gives the hints: it looks at 1 or 2 previous words
+  const depthSel = h('select', {
+    onchange: () => { depth = +depthSel.value; localStorage.setItem(HINT_DEPTH + lang, depth); const k = inputs.indexOf(document.activeElement); if (k >= 0) hints(k); },
+  }, h('option', { value: 1 }, '1 previous word'), h('option', { value: 2 }, '2 previous words'));
+  depthSel.value = String(depth);
   paint();
   const msg = h('p', { class: 'msg' });
   const box = h('div', { class: 'burime-form' },
     h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
-    noMeter
-      ? h('p', { class: 'rank meter-help' }, 'Tab or ← takes the pale word, or click a hint below.')
-      : h('p', { class: 'rank meter-help' }, h('label', {}, t('Syllables per line: '), sizeSel), ' ',
-        'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.'),
-    ...inputs.map((inp, i) => h('div', { class: 'burime-line', dir: noMeter ? 'rtl' : 'ltr' },
+    h('p', { class: 'rank meter-help' },
+      h('label', {}, t(rtl ? 'Words per line: ' : 'Syllables per line: '), sizeSel), ' ',
+      h('label', {}, t('Hints look at: '), depthSel), ' ',
+      rtl ? 'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Tab or ← takes the pale word, or click a hint below.'
+        : 'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.'),
+    ...inputs.map((inp, i) => h('div', { class: 'burime-line', dir: rtl ? 'rtl' : 'ltr' },
       h('div', { class: 'burime-row' }, h('div', { class: 'ghost-wrap' }, inp, ghosts[i]), tags[i]), meters[i], hintBoxes[i])),
     h('div', { class: 'chips' },
       h('button', {

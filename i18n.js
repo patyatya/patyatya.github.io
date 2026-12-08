@@ -273,6 +273,10 @@ const RU = {
   'New rhymes are for authors: publish at least one work first.': 'Новые рифмы могут добавлять авторы: сначала опубликуйте хотя бы одну работу.',
   '➕ New rhymes': '➕ Новые рифмы', '🎲 Choose rhymes': '🎲 Выбрать рифмы', 'End game': 'Завершить игру',
   'Tab or ← takes the pale word, or click a hint below.': 'Tab или ← вставляет бледное слово; можно и нажать на подсказку внизу.',
+  'Words per line: ': 'Слов в строке: ', 'Hints look at: ': 'Подсказки смотрят на: ',
+  '1 previous word': '1 предыдущее слово', '2 previous words': '2 предыдущих слова',
+  'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Tab or ← takes the pale word, or click a hint below.':
+    'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Tab или ← вставляет бледное слово; можно и нажать на подсказку внизу.',
   '{n} left': 'осталось {n}', '{n} too many': 'лишних: {n}', 'Syllables per line: ': 'Слогов в строке: ',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.':
     'Под каждой строкой: ● вы написали, x ещё написать, ◆ слово-рифма. Постарайтесь, чтобы у каждой строки был ✓. Tab или → вставляет бледное слово; можно и нажать на подсказку внизу.',

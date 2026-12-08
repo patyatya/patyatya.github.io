@@ -263,6 +263,10 @@ const HE = {
   '✍ Add your version': '✍ הוסיפו גרסה משלכם', 'Sign in to add new rhymes': 'היכנסו כדי להוסיף חרוזים חדשים',
   'New rhymes are for authors: publish at least one work first.': 'חרוזים חדשים יכולים להוסיף רק כותבים: קודם פרסמו לפחות יצירה אחת.',
   '➕ New rhymes': '➕ חרוזים חדשים', '🎲 Choose rhymes': '🎲 בחירת חרוזים', 'End game': 'סיום המשחק',
+  'Words per line: ': 'מילים בשורה: ', 'Hints look at: ': 'ההצעות מתחשבות ב: ',
+  '1 previous word': 'מילה אחת קודמת', '2 previous words': 'שתי מילים קודמות',
+  'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Tab or ← takes the pale word, or click a hint below.':
+    'מתחת לכל שורה: ● מה שכתבתם, x מה שנשאר לכתוב, ◆ מילת החריזה. Tab או ← מוסיפים את המילה החיוורת, או לחצו על הצעה למטה.',
   '{n} left': 'עוד {n}', '{n} too many': '{n} יותר מדי', 'Syllables per line: ': 'הברות בשורה: ',
   'Under each line: ● you wrote, x still to write, ◆ the rhyme word. Try to make every line end with ✓. Tab or → takes the pale word, or click a hint below.':
     'מתחת לכל שורה: ● מה שכתבתם, x מה שעוד נשאר לכתוב, ◆ מילת החרוז. נסו שכל שורה תסתיים ב-✓. Tab או → מכניסים את המילה החיוורת, או לחצו על רמז למטה.',
