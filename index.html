@@ -110,16 +110,46 @@
     }
     .panel h2 { margin-top: 0; font-size: 2rem; }
     .panel p  { color: #555; line-height: 1.6; }
-    .close-btn {
-      margin-top: 12px;
-      padding: 10px 24px;
-      font-size: 1rem;
-      border: none;
-      border-radius: 999px;
-      color: #fff;
-      background: #8c52ff;
-      cursor: pointer;
+    .panel {
+      position: relative;
+      max-height: 88vh;
+      overflow-y: auto;
+      text-align: left;
     }
+    .panel h2 { text-align: center; }
+    .x-btn {
+      position: absolute;
+      top: 12px; right: 16px;
+      border: none; background: none;
+      font-size: 1.8rem; color: #999; cursor: pointer;
+    }
+    .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
+    .tab {
+      padding: 8px 18px; border-radius: 999px; border: 2px solid #8c52ff;
+      background: #fff; color: #8c52ff; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: #8c52ff; color: #fff; }
+    form { display: flex; flex-direction: column; gap: 10px; }
+    input, textarea {
+      font: inherit; padding: 10px 12px;
+      border: 1px solid #ccc; border-radius: 10px; width: 100%;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .main-btn {
+      padding: 10px 24px; font-size: 1rem; font-weight: 600;
+      border: none; border-radius: 999px; color: #fff;
+      background: linear-gradient(135deg, #ff4f8b, #8c52ff); cursor: pointer;
+    }
+    .main-btn:disabled { opacity: 0.5; cursor: default; }
+    .link-btn { border: none; background: none; color: #8c52ff; cursor: pointer; font: inherit; padding: 0; }
+    .msg { min-height: 1.2em; margin: 8px 0 0; font-size: 0.95rem; color: #c0392b; }
+    .msg.ok { color: #1e8449; }
+    .who { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: #555; }
+    .post { border-top: 1px solid #eee; padding: 12px 0; }
+    .post-head { display: flex; justify-content: space-between; font-size: 0.9rem; color: #888; }
+    .post-author { font-weight: 700; color: #8c52ff; }
+    .post-text { margin: 6px 0 0; white-space: pre-wrap; word-wrap: break-word; color: #222; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -132,10 +162,39 @@
 
   <div class="overlay" id="overlay">
     <div class="panel">
-      <h2>Welcome!</h2>
-      <p>The Patyatya journal is coming soon.<br>
-         Here you will sign up, write posts and read posts by others.</p>
-      <button class="close-btn" id="close-btn">Close</button>
+      <button class="x-btn" id="close-btn" title="Close">&times;</button>
+      <h2>Patyatya journal</h2>
+
+      <!-- Shown when signed out -->
+      <div id="auth-box">
+        <div class="tabs">
+          <button class="tab active" id="tab-login">Sign in</button>
+          <button class="tab" id="tab-signup">Sign up</button>
+        </div>
+        <form id="auth-form">
+          <input id="f-name" class="hidden" placeholder="Your name (shown on posts)" maxlength="40">
+          <input id="f-email" type="email" placeholder="Email" required>
+          <input id="f-pass" type="password" placeholder="Password (min. 6 characters)" minlength="6" required>
+          <button class="main-btn" id="auth-submit" type="submit">Sign in</button>
+        </form>
+        <p class="msg" id="auth-msg"></p>
+      </div>
+
+      <!-- Shown when signed in -->
+      <div id="write-box" class="hidden">
+        <div class="who">
+          <span>Hi, <b id="me-name"></b>!</span>
+          <button class="link-btn" id="logout-btn">Sign out</button>
+        </div>
+        <form id="post-form">
+          <textarea id="post-text" placeholder="What do you want to say?" maxlength="5000" required></textarea>
+          <button class="main-btn" id="post-submit" type="submit">Publish</button>
+        </form>
+        <p class="msg" id="post-msg"></p>
+      </div>
+
+      <h3>Latest posts</h3>
+      <div id="feed"><p>Loading...</p></div>
     </div>
   </div>
 
@@ -154,9 +213,139 @@
 
     // Open / close the panel
     const overlay = document.getElementById('overlay');
-    document.getElementById('big-btn').onclick = () => overlay.classList.add('open');
+    document.getElementById('big-btn').onclick = () => { overlay.classList.add('open'); loadFeed(); };
     document.getElementById('close-btn').onclick = () => overlay.classList.remove('open');
     overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.remove('open'); };
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Public project URL and publishable key. Both are safe to be public:
+    // the database rules (RLS) decide who may read, write and delete.
+    const SUPABASE_URL = 'https://twdbiqkuwovagpryannr.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_fNV3sWNhvX86r2RxiLUhVQ_ax1tFuK7';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const $ = (id) => document.getElementById(id);
+    let mode = 'login';   // 'login' or 'signup'
+    let me = null;        // current user or null
+
+    function setMode(m) {
+      mode = m;
+      $('tab-login').classList.toggle('active', m === 'login');
+      $('tab-signup').classList.toggle('active', m === 'signup');
+      $('f-name').classList.toggle('hidden', m === 'login');
+      $('f-name').required = (m === 'signup');
+      $('auth-submit').textContent = (m === 'login') ? 'Sign in' : 'Create account';
+      showMsg('auth-msg', '');
+    }
+    $('tab-login').onclick = () => setMode('login');
+    $('tab-signup').onclick = () => setMode('signup');
+
+    function showMsg(id, text, ok) {
+      $(id).textContent = text;
+      $(id).classList.toggle('ok', !!ok);
+    }
+
+    function myName() {
+      return (me && me.user_metadata && me.user_metadata.name) || (me ? me.email.split('@')[0] : '');
+    }
+
+    function render() {
+      $('auth-box').classList.toggle('hidden', !!me);
+      $('write-box').classList.toggle('hidden', !me);
+      if (me) $('me-name').textContent = myName();
+    }
+
+    $('auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $('f-email').value.trim();
+      const password = $('f-pass').value;
+      $('auth-submit').disabled = true;
+      showMsg('auth-msg', '');
+      if (mode === 'signup') {
+        const name = $('f-name').value.trim();
+        const { data, error } = await db.auth.signUp({
+          email, password,
+          options: { data: { name }, emailRedirectTo: location.origin + location.pathname }
+        });
+        if (error) showMsg('auth-msg', error.message);
+        else if (!data.session) showMsg('auth-msg', 'Almost done! Check your email and click the link to confirm.', true);
+      } else {
+        const { error } = await db.auth.signInWithPassword({ email, password });
+        if (error) showMsg('auth-msg', error.message);
+      }
+      $('auth-submit').disabled = false;
+    };
+
+    $('logout-btn').onclick = () => db.auth.signOut();
+
+    $('post-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const content = $('post-text').value.trim();
+      if (!content) return;
+      $('post-submit').disabled = true;
+      const { error } = await db.from('posts').insert({ author: myName(), content });
+      $('post-submit').disabled = false;
+      if (error) { showMsg('post-msg', error.message); return; }
+      $('post-text').value = '';
+      showMsg('post-msg', 'Published!', true);
+      loadFeed();
+    };
+
+    async function deletePost(id) {
+      const { error } = await db.from('posts').delete().eq('id', id);
+      if (error) showMsg('post-msg', error.message);
+      loadFeed();
+    }
+
+    async function loadFeed() {
+      const { data, error } = await db.from('posts')
+        .select('id, user_id, author, content, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      const feed = $('feed');
+      feed.innerHTML = '';
+      if (error) { feed.textContent = 'Could not load posts: ' + error.message; return; }
+      if (!data.length) { feed.textContent = 'No posts yet. Be the first!'; return; }
+      for (const p of data) {
+        // Build with textContent only, so nobody can inject HTML into the page.
+        const div = document.createElement('div');
+        div.className = 'post';
+        const head = document.createElement('div');
+        head.className = 'post-head';
+        const who = document.createElement('span');
+        who.className = 'post-author';
+        who.textContent = p.author;
+        const right = document.createElement('span');
+        right.textContent = new Date(p.created_at).toLocaleString();
+        if (me && me.id === p.user_id) {
+          const del = document.createElement('button');
+          del.className = 'link-btn';
+          del.textContent = ' · delete';
+          del.onclick = () => deletePost(p.id);
+          right.appendChild(del);
+        }
+        head.append(who, right);
+        const text = document.createElement('p');
+        text.className = 'post-text';
+        text.textContent = p.content;
+        div.append(head, text);
+        feed.appendChild(div);
+      }
+    }
+
+    db.auth.onAuthStateChange((event, session) => {
+      me = session ? session.user : null;
+      render();
+      if (overlay.classList.contains('open')) loadFeed();
+      // After the email confirmation link, open the journal right away.
+      if (event === 'SIGNED_IN' && location.hash.includes('access_token')) {
+        history.replaceState(null, '', location.pathname);
+        overlay.classList.add('open');
+        loadFeed();
+      }
+    });
   </script>
 </body>
 </html>
