@@ -55,7 +55,7 @@ function starsView(value) {
 
 function show(...nodes) {
   const v = $('view');
-  v.replaceChildren(...nodes);
+  v.replaceChildren(...nodes.filter((n) => n !== null && n !== undefined));
   window.scrollTo({ top: 0 });
 }
 
