@@ -1,6 +1,7 @@
 """Patyatya mail robot: emails members about new comments on their works and replies to their comments.
 
-Runs every 10 minutes from GitHub Actions (.github/workflows/notify.yml). Standard library only.
+Started by the database right after a new comment (supabase_v11.sql), plus every 6 hours as a safety net
+(.github/workflows/notify.yml). Standard library only.
 Secrets (GitHub -> Settings -> Secrets and variables -> Actions):
   SUPABASE_SERVICE_KEY  the project's secret (service_role) key: only it may read the queue with emails
   SMTP_USER             the Gmail address that sends the letters
