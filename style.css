@@ -292,6 +292,11 @@ img.avatar { object-fit: cover; background: #efe7d6; display: block; }
 .bounty-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; padding: 12px 16px;
   background: #fff8e3; border: 1px solid #f0dca0; border-radius: 14px; }
 .bounty-box p { flex-basis: 100%; margin: 4px 0 0; }
+.gift-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 12px 14px;
+  background: var(--teal-soft); border-radius: 14px; }
+.gift-box input.num { width: 80px; }
+.gift-box input:not(.num) { flex: 1 1 220px; }
+.gift-box .msg { flex-basis: 100%; margin: 0; }
 .bounty-box input.num { width: 70px; padding: 4px 8px; border: 1px solid #d9cfb8; border-radius: 8px; font: inherit; }
 a.genre:hover { text-decoration: none; filter: brightness(0.96); }
 .check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; color: var(--ink) !important; cursor: pointer; }

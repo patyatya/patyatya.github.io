@@ -24,6 +24,19 @@ function fmtMonth(d) {
   return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }
 
+// A week (Monday date 'YYYY-MM-DD') as "8–14 Dec 2026"
+function fmtWeek(d) {
+  const a = new Date(d + 'T12:00:00Z');
+  const b = new Date(a.getTime() + 6 * 86400000);
+  return a.getUTCDate() + '–' + b.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+// Monday of the current week in Moscow, as 'YYYY-MM-DD'
+function currentWeek() {
+  const msk = new Date(Date.now() + 3 * 3600000);
+  const day = (msk.getUTCDay() + 6) % 7;
+  return new Date(msk.getTime() - day * 86400000).toISOString().slice(0, 10);
+}
+
 let me = null;         // signed-in user (auth) or null
 let myProfile = null;  // row from "profiles" for the signed-in user
 
@@ -586,15 +599,44 @@ async function authorPage(id) {
   if (error) { show(errorBox(error)); return; }
   if (!a) { show(h('p', { class: 'empty' }, 'Author not found.')); return; }
   const { count: above } = await db.from('author_stats').select('id', { count: 'exact', head: true }).gt('fame', a.fame);
-  const [{ data: works }, { data: wins }, { data: cols }] = await Promise.all([
+  const [{ data: works }, { data: wins }, { data: cols }, { data: weeks }] = await Promise.all([
     db.from('work_stats').select('*').eq('user_id', id).order('created_at', { ascending: false }),
     db.from('contest_winners').select('*').eq('user_id', id).order('month', { ascending: false }),
     db.from('collections').select('id, title, description, created_at, collection_items(count)').eq('user_id', id).order('created_at', { ascending: false }),
+    db.from('weekly_champions').select('week, n_comments').eq('user_id', id).order('week', { ascending: false }),
   ]);
   const mine = me && me.id === id;
-  const badges = wins && wins.length ? h('div', { class: 'badges' }, ...wins.map((b) =>
-    h('a', { class: 'badge', href: '#/contests?month=' + b.month, title: 'Winner' },
-      '🏆 ' + (b.kind === 'reviews' ? 'Review champion' : 'Contest winner') + ', ' + fmtMonth(b.month)))) : null;
+  const badgeList = [
+    ...(wins || []).map((b) => h('a', { class: 'badge', href: '#/contests?month=' + b.month, title: 'Winner' },
+      '🏆 ' + (b.kind === 'reviews' ? 'Review champion' : 'Contest winner') + ', ' + fmtMonth(b.month))),
+    ...(weeks || []).map((wk) => h('a', { class: 'badge', href: '#/contests', title: wk.n_comments + ' comments that week' },
+      '💬 Commentator of the week, ' + fmtWeek(wk.week))),
+  ];
+  const badges = badgeList.length ? h('div', { class: 'badges' }, ...badgeList) : null;
+
+  // Give quills to this author
+  let giftBox = null;
+  if (me && !mine) {
+    const amount = h('input', { type: 'number', min: 1, value: 10, class: 'num' });
+    const note = h('input', { maxLength: 300, placeholder: 'A few kind words (optional)' });
+    const msg = h('span', { class: 'msg' });
+    const form = h('div', { class: 'gift-box', hidden: true },
+      h('b', {}, '🎁 Give '), amount, h('span', {}, ' 🪶 to ' + a.name), note,
+      h('button', {
+        class: 'btn teal small',
+        onclick: async () => {
+          const n = Number(amount.value);
+          if (!(n >= 1)) { setMsg(msg, 'Give at least 1 quill'); return; }
+          if (!confirm('Give ' + n + ' quills to ' + a.name + '?')) return;
+          const { error: e } = await db.rpc('give_quills', { to_uid: id, amount: n, note: note.value.trim() || null });
+          if (e) { setMsg(msg, e.message); return; }
+          note.value = ''; setMsg(msg, n + ' 🪶 sent. ' + a.name + ' will see your gift in the wallet.', true);
+          drawAccount();
+        },
+      }, 'Give'), msg);
+    giftBox = h('div', {},
+      h('button', { class: 'btn small ghost', onclick: () => { form.hidden = !form.hidden; } }, '🎁 Give quills'), form);
+  }
   const colBox = cols && cols.length
     ? h('div', { class: 'shelf' }, ...cols.map(collectionCover))
     : h('p', { class: 'rank' }, mine ? 'No collections yet. Gather your works into a small book.' : 'No collections yet.');
@@ -614,7 +656,7 @@ async function authorPage(id) {
         mine ? h('div', { class: 'chips' },
           h('a', { class: 'btn small', href: '#/profile' }, 'Edit my profile'),
           h('a', { class: 'btn small teal', href: '#/write' }, '+ New work'),
-          h('a', { class: 'btn small ghost', href: '#/collection-new' }, '+ New collection')) : null)),
+          h('a', { class: 'btn small ghost', href: '#/collection-new' }, '+ New collection')) : giftBox)),
     badges,
     a.bio ? h('p', { style: 'white-space:pre-wrap' }, a.bio) : (mine ? h('p', { class: 'rank' }, 'Tell readers about yourself: click “Edit my profile”.') : null),
     h('h3', {}, 'Collections'),
@@ -755,8 +797,32 @@ async function contestsPage(params) {
     h('h3', {}, '✍ Review champion'),
     h('p', { class: 'rank' }, 'Who wrote the most reviews this month (comments of 40+ characters on works of other authors).'),
     h('ol', { class: 'side-list plain' }, ...reviewRows),
+    await weeklyBlock(),
     archive.length ? h('h3', {}, 'Past contests') : null,
     archive.length ? h('ul', { class: 'side-list' }, ...archive) : null);
+}
+
+// ---------- commentator of the week (+200 quills) ----------
+async function weeklyBlock() {
+  const week = currentWeek();
+  const [{ data: now }, { data: past }] = await Promise.all([
+    db.from('weekly_commenters').select('user_id, name, n_comments, first_at').eq('week', week)
+      .order('n_comments', { ascending: false }).order('first_at', { ascending: true }).limit(5),
+    db.from('weekly_champions').select('*').order('week', { ascending: false }).limit(8),
+  ]);
+  const end = Date.parse(week + 'T00:00:00+03:00') + 7 * 86400000;
+  const hoursLeft = Math.max(0, Math.round((end - Date.now()) / 3600000));
+  const left = hoursLeft > 48 ? plural(Math.floor(hoursLeft / 24), 'day') : plural(hoursLeft, 'hour');
+  return h('div', {},
+    h('h3', {}, '💬 Commentator of the week · 200 🪶'),
+    h('p', { class: 'rank' }, 'Every week (Monday to Sunday, Moscow time) the member with the most comments of 40+ characters ' +
+      'on other authors’ works gets 200 quills automatically. Replies count too. This week: ' + fmtWeek(week) + ', ' + left + ' left.'),
+    h('ol', { class: 'side-list plain' }, ...(now && now.length ? now.map((r, i) => h('li', {},
+      h('b', {}, (i + 1) + '. '), h('a', { href: '#/author/' + r.user_id }, r.name),
+      h('span', { class: 'rank' }, ' — ' + plural(r.n_comments, 'comment') + (i === 0 ? ' · leads now' : '')))) :
+      [h('li', { class: 'rank' }, 'No comments this week yet. Be the first!')])),
+    past && past.length ? h('p', { class: 'rank' }, 'Past winners: ',
+      ...past.flatMap((c, i) => [i ? ' · ' : '', fmtWeek(c.week) + ' ', h('a', { href: '#/author/' + c.user_id }, c.name), ' (' + c.n_comments + ')'])) : null);
 }
 
 // ---------- page: wallet (quills) ----------
@@ -775,23 +841,42 @@ async function walletPage() {
         h('li', {}, '+10 · publish a work (up to 5 a day)'),
         h('li', {}, '+5 · write a review: 40+ characters on another author’s work (up to 10 a day)'),
         h('li', {}, '+100 · win a contest of the month'),
+        h('li', {}, '+200 · be the commentator of the week (see “Contests”)'),
+        h('li', {}, '+a gift · other members can give you quills'),
         h('li', {}, '+the reward · review a work marked 💰 (see “Reviews wanted”)'))),
     h('div', { class: 'box plum' }, h('h4', {}, 'Spend quills'),
       h('ul', {},
         h('li', {}, '30 · announce your work on the main page for 24 hours'),
         h('li', {}, 'any price · pay readers for reviews of your work (open the work, “Pay for reviews”)'),
+        h('li', {}, 'any amount · give quills to another member (open their page, “Give quills”)'),
         h('li', { class: 'rank' }, 'Open your work and click “Announce on the main page”.'))));
   if (!me) { show(h('h2', {}, '🪶 Quills'), howTo, needLogin('Sign in to collect quills.')); return; }
 
-  const [{ data: balance }, { data: rows }, { data: wins }, { data: ads }] = await Promise.all([
+  const [{ data: balance }, { data: rows }, { data: wins }, { data: ads }, { data: weeks }, { data: gifts }] = await Promise.all([
     db.rpc('quill_balance', { uid: me.id }),
     db.from('quill_ledger').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(100),
     db.from('contest_winners').select('*').eq('user_id', me.id),
     db.from('announcements').select('work_id, ends_at, works(title)').eq('user_id', me.id).gt('ends_at', new Date().toISOString()),
+    db.from('weekly_champions').select('*').eq('user_id', me.id),
+    db.from('gifts').select('id, from_user, to_user, note, giver:profiles!gifts_from_user_fkey(name), taker:profiles!gifts_to_user_fkey(name)')
+      .order('created_at', { ascending: false }).limit(100),
   ]);
+  const giftById = new Map((gifts || []).map((g) => [g.id, g]));
+  function ledgerItem(r) {
+    const g = r.reason.startsWith('gift ') ? giftById.get(r.ref_id) : null;
+    if (g) {
+      const sent = r.reason === 'gift sent';
+      const other = sent ? g.taker : g.giver;
+      return { when: r.created_at, amount: r.amount, href: '#/author/' + (sent ? g.to_user : g.from_user),
+        text: (sent ? '🎁 Gift to ' : '🎁 Gift from ') + (other ? other.name : 'a former member') + (g.note ? ': “' + g.note + '”' : '') };
+    }
+    return { when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason,
+      href: WORK_REF.includes(r.reason) && r.ref_id ? '#/work/' + r.ref_id : null };
+  }
   const history = [
-    ...(rows || []).map((r) => ({ when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason, ref: WORK_REF.includes(r.reason) ? r.ref_id : null })),
-    ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: (w.kind === 'reviews' ? 'Review champion, ' : 'Contest winner, ') + fmtMonth(w.month), ref: w.work_id })),
+    ...(rows || []).map(ledgerItem),
+    ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: (w.kind === 'reviews' ? 'Review champion, ' : 'Contest winner, ') + fmtMonth(w.month), href: w.work_id ? '#/work/' + w.work_id : null })),
+    ...(weeks || []).map((wk) => ({ when: wk.week, amount: 200, text: '💬 Commentator of the week, ' + fmtWeek(wk.week) + ' (' + plural(wk.n_comments, 'comment') + ')', href: '#/contests' })),
   ].sort((a, b) => (a.when < b.when ? 1 : -1));
 
   show(
@@ -806,7 +891,7 @@ async function walletPage() {
     h('h3', {}, 'History'),
     history.length ? h('div', { class: 'ledger' }, ...history.map((x) => h('div', { class: 'ledger-row' },
       h('span', { class: 'rank' }, fmtDate(x.when)),
-      x.ref ? h('a', { href: '#/work/' + x.ref }, x.text) : h('span', {}, x.text),
+      x.href ? h('a', { href: x.href }, x.text) : h('span', {}, x.text),
       h('b', { class: x.amount >= 0 ? 'plus' : 'minus' }, (x.amount >= 0 ? '+' : '') + x.amount))))
       : h('p', { class: 'rank' }, 'Nothing yet. Publish a work or write a review to get your first quills.'));
 }
@@ -1044,6 +1129,8 @@ function aboutPage() {
       ...qa('How do I get reviews?', 'Open your work and click “Ask for reviews” (or tick the box when you publish). Your work appears in “Reviews wanted”, where readers look for works to comment on.'),
       ...qa('What is a collection?', 'A small book made of your works. On your author page click “+ New collection”, give it a title and choose works in the order you like.'),
       ...qa('What are quills 🪶?', 'The site’s own currency. You get +10 for a publication (up to 5 a day), +5 for a review of 40+ characters on another author’s work (up to 10 a day) and +100 for a contest win. If you delete your work or your review, its quills are taken back. Spend 30 quills to show your work in “Announcements” on the main page and in the header banner for 24 hours.'),
+      ...qa('What is the commentator of the week?', 'Every week, from Monday to Sunday (Moscow time), we count the comments of 40+ characters on works of other authors. Replies count too. The member with the most comments gets 200 quills automatically when the week ends. If two members have the same number, the one who started earlier that week wins. See the current race on the “Contests” page.'),
+      ...qa('Can I give quills to someone?', 'Yes. Open the member’s page and click “Give quills”. Choose the amount and add a few kind words if you like. The quills move at once, and the gift cannot be taken back. Only you and the receiver see the gift in your wallets.'),
       ...qa('Can I pay for reviews?', 'Yes. Open your work and fill in “Pay for reviews”: how many quills for one review and how many reviews you want. The whole sum is frozen at once. Every reader who writes a review of 40+ characters gets the reward automatically, once per work. When the reviews are used up, the offer closes. You can cancel any time and get the unused quills back. If a reviewer deletes a paid review, the reward goes back to you.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));
 }
