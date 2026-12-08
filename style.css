@@ -380,6 +380,34 @@ a.cover:hover { transform: translateY(-4px) rotate(-1deg); text-decoration: none
 .toc li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
 @media (max-width: 600px) { .collection-head { grid-template-columns: 1fr; } }
 
+/* ---------- Bouts-rimés game ---------- */
+.burime-card { margin-bottom: 18px; padding: 16px 20px; border-radius: 14px; background: var(--plum-soft); border: 1px solid var(--line); }
+.burime-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.burime-head h4 { margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--plum); }
+.burime-text { font-family: var(--serif); font-size: 1.12rem; line-height: 1.6; font-style: italic; margin: 10px 0; }
+.burime-text b { font-style: normal; color: var(--plum); }
+.burime-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vote-bar { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.vote-bar button {
+  font-size: 1.45rem; line-height: 1; padding: 4px 6px; border: 2px solid transparent; border-radius: 12px;
+  background: none; cursor: pointer; filter: grayscale(0.4); transition: transform 0.12s, filter 0.12s;
+}
+.vote-bar button:hover { transform: scale(1.18); filter: none; }
+.vote-bar button.on { border-color: var(--plum); filter: none; background: var(--card); }
+.vote-bar .msg { margin: 0 0 0 6px; }
+.burime-actions { margin: 10px 0 4px; }
+.burime-form { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+.burime-form p { margin: 0; }
+.burime-row { display: flex; align-items: center; gap: 10px; }
+.burime-row input { flex: 1; }
+.burime-row input.rhyme-in { flex: 0 1 160px; }
+.burime-row .rhyme { min-width: 90px; font-family: var(--serif); color: var(--plum); }
+.burime-item { padding: 14px 0; border-top: 1px solid var(--line); }
+.burime-item:first-child { border-top: none; }
+.burime-item .burime-text { margin: 0 0 6px; }
+.burime-score { color: var(--plum); font-size: 1rem; }
+.plain-list { list-style: none; margin: 0 0 6px; padding: 0; }
+
 /* ---------- Quills and announcements ---------- */
 .purse { font-weight: 700; color: #9a6a00; }
 .ads { margin-bottom: 18px; padding: 14px 16px; border-radius: 14px; background: #fff7e3; border: 1px solid #f3dfae; }

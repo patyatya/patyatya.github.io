@@ -250,6 +250,44 @@ const RU = {
   'Number of reviews must be from 1 to 50': 'Число отзывов: от 1 до 50',
   'You can reply only to a comment on the same work': 'Ответить можно только на комментарий к той же работе',
 
+  // ---- bouts-rimés ----
+  'Bouts-rimés': 'Буриме', '🎭 Bouts-rimés': '🎭 Буриме', 'Very funny': 'Очень смешно', 'Nice': 'Хорошо', 'So-so': 'Так себе', 'Weak': 'Слабо',
+  'Sign in to vote': 'Войдите, чтобы голосовать', 'You cannot rate your own bouts-rimés': 'Своё буриме оценить нельзя',
+  'Line {n}': 'Строка {n}',
+  'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.': 'Напишите начало каждой строки (до 50 символов). Рифма в конце строки задана.',
+  'You have not finished: fill in all four lines.': 'Вы не закончили: заполните все четыре строки.',
+  'Forbidden characters: links, < >, quotes, @ # $ [ ] & ^': 'Недопустимые символы: ссылки, < >, кавычки, @ # $ [ ] & ^',
+  'To publish your version, please sign in or sign up. Your lines are saved and will wait for you here.':
+    'Чтобы опубликовать вашу версию, войдите или зарегистрируйтесь. Строки сохранены и дождутся вас здесь.',
+  'Your version is added! +5 🪶': 'Ваша версия добавлена! +5 🪶', 'Add': 'Добавить',
+  'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th': 'Поменять рифмы: 1-я ↔ 3-я, 2-я ↔ 4-я', '⇅ Swap': '⇅ Обратить', 'Close': 'Закрыть',
+  'Two pairs of rhymes, one word each (up to 12 letters). Example: палка, жалко · лодка, селедка.':
+    'Две пары рифм, по одному слову (до 12 букв). Пример: палка, жалко · лодка, селедка.',
+  'First pair': 'Первая пара', 'Second pair': 'Вторая пара',
+  'You have not finished: fill in all four rhymes.': 'Вы не закончили: заполните все четыре рифмы.',
+  'A rhyme is one word, letters only.': 'Рифма — одно слово, только буквы.',
+  'New rhymes are saved. Thank you! +3 🪶': 'Новые рифмы сохранены. Спасибо! +3 🪶', 'Save rhymes': 'Сохранить рифмы',
+  '✍ Add your version': '✍ Добавить свою версию', 'Sign in to add new rhymes': 'Войдите, чтобы добавить рифмы',
+  'New rhymes are for authors: publish at least one work first.': 'Новые рифмы могут добавлять авторы: сначала опубликуйте хотя бы одну работу.',
+  '➕ New rhymes': '➕ Новые рифмы', '🎲 Choose rhymes': '🎲 Выбрать рифмы', 'End game': 'Завершить игру',
+  'anonymous': 'аноним', 'rating {n}': 'рейтинг {n}', 'How is it?': 'Как вам?', 'See the whole feed →': 'Просмотреть ленту →',
+  'A game: everyone writes a funny quatrain on the same four rhymes. Rate with smileys: 😂 +3, 🙂 +2, 😐 0, 🙁 −1. Play on the main page.':
+    'Игра: каждый пишет смешное четверостишие на одни и те же четыре рифмы. Оценки смайликами: 😂 +3, 🙂 +2, 😐 0, 🙁 −1. Играть можно на главной странице.',
+  '🪶 Quills for the game': '🪶 Тубрики за игру',
+  '+5 · your bouts-rimés (up to 3 a day)': '+5 · ваше буриме (до 3 в день)',
+  '+3 · a new set of rhymes (up to 3 a day)': '+3 · новый набор рифм (до 3 в день)',
+  '+100 · bouts-rimés of the week: the best rating among those written that week (Monday to Sunday, Moscow time)':
+    '+100 · буриме недели: лучший рейтинг среди написанных за неделю (с понедельника по воскресенье, по Москве)',
+  'This week leads: {name}, rating {n}.': 'На этой неделе лидирует: {name}, рейтинг {n}.',
+  'This week nobody leads yet.': 'На этой неделе лидера пока нет.',
+  'Delete your bouts-rimés?': 'Удалить ваше буриме?', 'No bouts-rimés yet.': 'Буриме пока нет.',
+  'Wrote a bouts-rimés': 'Написано буриме', 'Deleted a bouts-rimés': 'Удалено буриме', 'Added new rhymes': 'Добавлены рифмы',
+  '+5 / +3 / +100 · play bouts-rimés (see “Bouts-rimés”)': '+5 / +3 / +100 · играть в буриме (см. «Буриме»)',
+  '🎭 Bouts-rimés of the week, {w}': '🎭 Буриме недели, {w}',
+  'What is bouts-rimés?': 'Что такое буриме?',
+  'A game with fixed rhymes. The main page shows the newest quatrain. Rate it with a smiley, then add your own version on the same rhymes, take random rhymes, or (for authors) add a new set of rhymes. Your version becomes the new one on the main page. All versions are in the feed, best rating first. Quills: +5 for a bouts-rimés, +3 for new rhymes, +100 for the best bouts-rimés of the week.':
+    'Игра на заданные рифмы. На главной странице — самое новое четверостишие. Оцените его смайликом, а потом добавьте свою версию на те же рифмы, возьмите случайные рифмы или (для авторов) добавьте новый набор рифм. Ваша версия становится новой на главной. Все версии — в ленте, лучшие сверху. Тубрики: +5 за буриме, +3 за новые рифмы, +100 за лучшее буриме недели.',
+
   // ---- language menu, night mode ----
   'Language': 'Язык', 'Night mode': 'Ночной режим', 'Day mode': 'Дневной режим',
 };

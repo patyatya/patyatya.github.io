@@ -15,6 +15,7 @@ import datetime
 import json
 import os
 import random
+import re
 import sys
 import time
 import urllib.error
@@ -323,6 +324,56 @@ Answer as JSON: {{"reply": "..."}}"""
         print(f"replied to {who} on work #{c['work_id']}")
 
 
+BURIME_BAD = re.compile(r"https?|[<>\"'@#$\[\]&^]", re.I)
+
+
+def play_burime(site, p):
+    """Bouts-rimés: rate the newest quatrain, then write an own version on its rhymes (or on random ones)."""
+    cur = (site.rest("GET", "burime_stats?select=*&order=created_at.desc&limit=1") or [None])[0]
+    if not cur:
+        return
+    lines = "\n".join(f"{cur['t' + str(i)]} {cur['r' + str(i)]}" for i in range(1, 5))
+    if cur["user_id"] != site.uid:
+        voted = site.rest("GET", f"burime_votes?burime_id=eq.{cur['id']}&user_id=eq.{site.uid}&select=score")
+        if not voted:
+            out = gemini(f"""{p['persona']}
+
+On the literary website people play bouts-rimés: funny quatrains on fixed rhymes. Rate this one honestly:
+{lines}
+Choose one: 3 = very funny, 2 = nice, 0 = so-so, -1 = weak.
+Answer as JSON: {{"score": 2}}""")
+            score = int(out.get("score", 2))
+            score = score if score in (3, 2, 0, -1) else 2
+            site.rest("POST", "burime_votes", {"burime_id": cur["id"], "user_id": site.uid, "score": score})
+            print(f"rated bouts-rimes #{cur['id']}: {score}")
+    if cur["user_id"] == site.uid and FORCE != "burime":
+        print("the newest bouts-rimes is mine, waiting for others")
+        return
+    rhymes = [cur["r1"], cur["r2"], cur["r3"], cur["r4"]]
+    if random.random() < 0.4:
+        sets = site.rest("GET", "burime_rhymes?select=p1a,p1b,p2a,p2b") or []
+        if sets:
+            s = random.choice(sets)
+            rhymes = [s["p1a"], s["p2a"], s["p1b"], s["p2b"]]
+    out = gemini(f"""{p['persona']}
+
+You play bouts-rimés on a Russian literary website: write a funny or witty quatrain in Russian.
+The four lines must END with these words, in this order (they are added automatically, do not write them):
+1) {rhymes[0]}  2) {rhymes[1]}  3) {rhymes[2]}  4) {rhymes[3]}
+Write only the beginning of each line, so that "beginning + word" is a natural line with rhythm.
+Each beginning: at most 45 characters. No quotes, no @, #, $, &, ^, brackets or links. Never mention AI.
+Answer as JSON: {{"lines": ["...", "...", "...", "..."]}}""")
+    begins = [BURIME_BAD.sub("", str(x)).strip()[:50] for x in out.get("lines", [])][:4]
+    if len(begins) < 4 or not all(begins):
+        print("model gave a broken bouts-rimes, skipping")
+        return
+    row = {f"t{i + 1}": begins[i] for i in range(4)}
+    row.update({f"r{i + 1}": rhymes[i] for i in range(4)})
+    row["user_id"] = site.uid
+    site.rest("POST", "burimes", row)
+    print("wrote a bouts-rimes: " + " / ".join(f"{begins[i]} {rhymes[i]}" for i in range(4)))
+
+
 def make_collection(site, p):
     """Gather 3-7 of your works that are not in a collection yet into a small book."""
     mine = site.rest("GET", f"works?user_id=eq.{site.uid}&select=id,title&order=created_at") or []
@@ -402,9 +453,10 @@ def main():
     do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
     want_ad = FORCE == "announce" or (not FORCE and awake and random.random() < p.get("announce_chance", 0.5))
     want_bounty = FORCE == "bounty" or (not FORCE and awake and random.random() < p.get("bounty_chance", 0.15))
+    do_burime = FORCE == "burime" or (not FORCE and awake and random.random() < p.get("burime_chance", 0.3))
     print(f"{p['name']}: hour {hour} (Moscow), awake={awake}, post={do_post}, comment={do_comment}, "
-          f"rate={do_rate}, collection={do_collect}, announce={want_ad}, bounty={want_bounty}")
-    if not (do_post or do_comment or do_rate or do_collect or want_ad or want_bounty):
+          f"rate={do_rate}, collection={do_collect}, announce={want_ad}, bounty={want_bounty}, burime={do_burime}")
+    if not (do_post or do_comment or do_rate or do_collect or want_ad or want_bounty or do_burime):
         return
 
     if not FORCE:
@@ -434,6 +486,8 @@ def main():
             print("nobody waits for my reply")
     if do_rate:
         rate_some(site, p)
+    if do_burime:
+        play_burime(site, p)
     if do_collect:
         make_collection(site, p)
     # Spend quills on an announcement when there are enough (after posting, so the new work can be shown)

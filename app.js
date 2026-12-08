@@ -135,6 +135,7 @@ async function route() {
       (key === 'works' && (page === 'works' || page === 'work')) ||
       (key === 'contests' && page === 'contests') ||
       (key === 'reviews' && page === 'reviews') ||
+      (key === 'burime' && page === 'burime') ||
       (key === 'about' && page === 'about'));
   });
   try {
@@ -143,6 +144,7 @@ async function route() {
     else if (page === 'works') await worksPage(params);
     else if (page === 'contests') await contestsPage(params);
     else if (page === 'reviews') await reviewsPage();
+    else if (page === 'burime') await burimePage();
     else if (page === 'wallet') await walletPage();
     else if (page === 'collection' && id) await collectionPage(Number(id));
     else if (page === 'collection-new') await collectionEditPage(null);
@@ -184,12 +186,15 @@ async function authorsPage() {
   const fresh = h('ul', {}, h('li', {}, '...'));
   const liked = h('ul', {}, h('li', {}, '...'));
   const adsBox = h('div', {});
+  const gameBox = h('div', {});
+  burimeCard(gameBox);
 
   show(
     h('div', { class: 'tabs' },
       h('a', { class: 'active', href: '#/' }, 'Authors'),
       h('a', { href: '#/works' }, 'Publications')),
     adsBox,
+    gameBox,
     h('div', { class: 'duo' },
       h('div', { class: 'box teal' }, h('h4', {}, 'Fresh publications'), fresh,
         h('a', { href: '#/works' }, h('b', {}, 'All publications →'))),
@@ -827,12 +832,197 @@ async function weeklyBlock() {
       ...past.flatMap((c, i) => [i ? ' · ' : '', fmtWeek(c.week) + ' ', h('a', { href: '#/author/' + c.user_id }, c.name), ' (' + c.n_comments + ')'])) : null);
 }
 
+// ---------- bouts-rimés game (буриме) ----------
+// A rhyme set = two pairs; line rhymes go ABAB: [pair1 first, pair2 first, pair1 second, pair2 second].
+const BURIME_VOTES = [[3, '😂', 'Very funny'], [2, '🙂', 'Nice'], [0, '😐', 'So-so'], [-1, '🙁', 'Weak']];
+const BURIME_BAD = /(https?|<|>|"|'|@|#|\$|\[|\]|&|\^)/i;
+const BURIME_DRAFT = 'burime-draft';
+
+function burimeText(b) {
+  return h('div', { class: 'burime-text' },
+    ...[1, 2, 3, 4].map((i) => h('div', {}, b['t' + i] + ' ', h('b', {}, b['r' + i]))));
+}
+
+async function randomRhymes() {
+  const { count } = await db.from('burime_rhymes').select('id', { count: 'exact', head: true });
+  if (!count) return null;
+  const k = Math.floor(Math.random() * count);
+  const { data } = await db.from('burime_rhymes').select('*').order('id').range(k, k);
+  const s = data && data[0];
+  return s ? [s.p1a, s.p2a, s.p1b, s.p2b] : null;
+}
+
+// Smiley buttons: 3 / 2 / 0 / -1. onVoted() runs after a successful vote.
+function burimeVoteBar(b, onVoted) {
+  const msg = h('span', { class: 'msg' });
+  const bar = h('div', { class: 'vote-bar' });
+  const buttons = BURIME_VOTES.map(([score, face, label]) => h('button', {
+    type: 'button', title: t(label) + ' (' + (score > 0 ? '+' : '') + score + ')',
+    onclick: async () => {
+      if (!me) { setMsg(msg, 'Sign in to vote'); if (onVoted) onVoted(false); return; }
+      if (me.id === b.user_id) { setMsg(msg, 'You cannot rate your own bouts-rimés'); if (onVoted) onVoted(false); return; }
+      const { error: e } = await db.from('burime_votes').upsert({ burime_id: b.id, user_id: me.id, score }, { onConflict: 'burime_id,user_id' });
+      if (e) { setMsg(msg, e.message); return; }
+      buttons.forEach((x, i) => x.classList.toggle('on', BURIME_VOTES[i][0] === score));
+      setMsg(msg, 'Thank you!', true);
+      if (onVoted) onVoted(true);
+    },
+  }, face));
+  bar.append(...buttons, msg);
+  if (me) db.from('burime_votes').select('score').eq('burime_id', b.id).eq('user_id', me.id).maybeSingle()
+    .then(({ data }) => { if (data) buttons.forEach((x, i) => x.classList.toggle('on', BURIME_VOTES[i][0] === data.score)); });
+  return bar;
+}
+
+// Window 2: write your version on four rhymes
+function burimeForm(rhymes, onDone, draftLines) {
+  let r = [...rhymes];
+  const inputs = [0, 1, 2, 3].map((i) => h('input', { maxLength: 50, value: draftLines ? draftLines[i] || '' : '', placeholder: t('Line {n}', { n: i + 1 }) }));
+  const tags = [0, 1, 2, 3].map(() => h('b', { class: 'rhyme' }));
+  const paint = () => tags.forEach((tg, i) => { tg.textContent = r[i]; });
+  paint();
+  const msg = h('p', { class: 'msg' });
+  const box = h('div', { class: 'burime-form' },
+    h('p', { class: 'rank' }, 'Write the beginning of each line (up to 50 characters). The rhyme at the end is fixed.'),
+    ...inputs.map((inp, i) => h('div', { class: 'burime-row' }, inp, tags[i])),
+    h('div', { class: 'chips' },
+      h('button', {
+        class: 'btn teal small', type: 'button',
+        onclick: async () => {
+          const lines = inputs.map((x) => x.value.replace(/\s+/g, ' ').trim());
+          if (lines.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four lines.'); return; }
+          if (lines.some((x) => BURIME_BAD.test(x))) { setMsg(msg, 'Forbidden characters: links, < >, quotes, @ # $ [ ] & ^'); return; }
+          if (!me) {
+            localStorage.setItem(BURIME_DRAFT, JSON.stringify({ t: lines, r }));
+            msg.replaceChildren(t('To publish your version, please sign in or sign up. Your lines are saved and will wait for you here.'), ' ',
+              h('a', { href: '#/login' }, 'Sign in'), ' · ', h('a', { href: '#/signup' }, 'Sign up'));
+            msg.classList.add('ok');
+            return;
+          }
+          const row = { t1: lines[0], t2: lines[1], t3: lines[2], t4: lines[3], r1: r[0], r2: r[1], r3: r[2], r4: r[3] };
+          const { error: e } = await db.from('burimes').insert(row);
+          if (e) { setMsg(msg, e.message); return; }
+          localStorage.removeItem(BURIME_DRAFT);
+          drawAccount();
+          onDone('Your version is added! +5 🪶');
+        },
+      }, 'Add'),
+      h('button', { class: 'btn ghost small', type: 'button', title: 'Swap the rhymes: 1st ↔ 3rd, 2nd ↔ 4th',
+        onclick: () => { r = [r[2], r[3], r[0], r[1]]; paint(); } }, '⇅ Swap'),
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => onDone(null) }, 'Close')),
+    msg);
+  return box;
+}
+
+// New rhyme set (two pairs)
+function rhymesForm(onDone) {
+  const f = [0, 1, 2, 3].map(() => h('input', { maxLength: 12, class: 'rhyme-in' }));
+  const msg = h('p', { class: 'msg' });
+  return h('div', { class: 'burime-form' },
+    h('p', { class: 'rank' }, 'Two pairs of rhymes, one word each (up to 12 letters). Example: палка, жалко · лодка, селедка.'),
+    h('div', { class: 'burime-row' }, h('span', { class: 'rank' }, 'First pair'), f[0], f[1]),
+    h('div', { class: 'burime-row' }, h('span', { class: 'rank' }, 'Second pair'), f[2], f[3]),
+    h('div', { class: 'chips' },
+      h('button', {
+        class: 'btn teal small', type: 'button',
+        onclick: async () => {
+          const w = f.map((x) => x.value.trim());
+          if (w.some((x) => !x)) { setMsg(msg, 'You have not finished: fill in all four rhymes.'); return; }
+          if (w.some((x) => BURIME_BAD.test(x) || !/^[\p{L}-]+$/u.test(x))) { setMsg(msg, 'A rhyme is one word, letters only.'); return; }
+          const { error: e } = await db.from('burime_rhymes').insert({ p1a: w[0], p1b: w[1], p2a: w[2], p2b: w[3] });
+          if (e) { setMsg(msg, e.message); return; }
+          drawAccount();
+          onDone('New rhymes are saved. Thank you! +3 🪶');
+        },
+      }, 'Save rhymes'),
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => onDone(null) }, 'Close')),
+    msg);
+}
+
+// The game window on the main page: the newest bouts-rimés
+async function burimeCard(box, flash) {
+  const { data: b } = await db.from('burime_stats').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!b) { box.replaceChildren(); return; }
+  const slot = h('div', {});
+  const note = h('p', { class: 'msg ok' }, flash || '');
+  const done = (text) => { if (text) burimeCard(box, text); else slot.replaceChildren(); };
+  const open = (node) => { note.textContent = ''; slot.replaceChildren(node); const i = node.querySelector('input'); if (i) i.focus(); };
+  const actions = h('div', { class: 'chips burime-actions', hidden: true },
+    h('button', { class: 'btn small', type: 'button', onclick: () => open(burimeForm([b.r1, b.r2, b.r3, b.r4], done)) }, '✍ Add your version'),
+    h('button', {
+      class: 'btn ghost small', type: 'button',
+      onclick: async () => {
+        if (!me) { setMsg(note, 'Sign in to add new rhymes'); return; }
+        const { count } = await db.from('works').select('id', { count: 'exact', head: true }).eq('user_id', me.id);
+        if (!count) { setMsg(note, 'New rhymes are for authors: publish at least one work first.'); return; }
+        open(rhymesForm(done));
+      },
+    }, '➕ New rhymes'),
+    h('button', {
+      class: 'btn ghost small', type: 'button',
+      onclick: async () => { const r = await randomRhymes(); if (r) open(burimeForm(r, done)); },
+    }, '🎲 Choose rhymes'),
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => { actions.hidden = true; slot.replaceChildren(); } }, 'End game'));
+  const who = b.user_id ? h('a', { href: '#/author/' + b.user_id }, b.author) : h('span', {}, 'anonymous');
+  box.replaceChildren(h('div', { class: 'burime-card' },
+    h('div', { class: 'burime-head' }, h('h4', {}, '🎭 Bouts-rimés'),
+      h('span', { class: 'rank' }, who, ' · ' + fmtDate(b.created_at) + ' · ', t('rating {n}', { n: b.rating }))),
+    burimeText(b),
+    h('div', { class: 'burime-rate' }, h('span', { class: 'rank' }, 'How is it?'),
+      burimeVoteBar(b, () => { actions.hidden = false; })),
+    actions, note, slot,
+    h('a', { href: '#/burime', class: 'rank' }, 'See the whole feed →')));
+  // Already voted: the menu is open at once. A saved draft (written before signing in) opens again.
+  if (me) db.from('burime_votes').select('score').eq('burime_id', b.id).eq('user_id', me.id).maybeSingle()
+    .then(({ data }) => { if (data || me.id === b.user_id) actions.hidden = false; });
+  const draft = JSON.parse(localStorage.getItem(BURIME_DRAFT) || 'null');
+  if (me && draft) { actions.hidden = false; open(burimeForm(draft.r, done, draft.t)); }
+}
+
+// The feed: all bouts-rimés, best rating first
+async function burimePage() {
+  const [{ data, error }, { data: winners }] = await Promise.all([
+    db.from('burime_stats').select('*').order('rating', { ascending: false }).order('created_at', { ascending: false }).limit(60),
+    db.from('burime_winners').select('*').order('week', { ascending: false }).limit(8),
+  ]);
+  if (error) { show(errorBox(error)); return; }
+  const week = currentWeek();
+  const leader = data.filter((b) => b.week === week && b.user_id && b.rating > 0)
+    .sort((a, b) => b.rating - a.rating || (a.created_at < b.created_at ? -1 : 1))[0];
+  show(
+    h('h2', {}, '🎭 Bouts-rimés'),
+    h('p', { class: 'rank' }, 'A game: everyone writes a funny quatrain on the same four rhymes. ' +
+      'Rate with smileys: 😂 +3, 🙂 +2, 😐 0, 🙁 −1. Play on the main page.'),
+    h('div', { class: 'ads' }, h('h4', {}, '🪶 Quills for the game'),
+      h('ul', { class: 'plain-list' },
+        h('li', {}, '+5 · your bouts-rimés (up to 3 a day)'),
+        h('li', {}, '+3 · a new set of rhymes (up to 3 a day)'),
+        h('li', {}, '+100 · bouts-rimés of the week: the best rating among those written that week (Monday to Sunday, Moscow time)')),
+      h('p', { class: 'rank' }, leader ? h('span', {}, t('This week leads: {name}, rating {n}.', { name: leader.author, n: leader.rating })) : 'This week nobody leads yet.'),
+      winners && winners.length ? h('p', { class: 'rank' }, 'Past winners: ',
+        ...winners.flatMap((w, i) => [i ? ' · ' : '', fmtWeek(w.week) + ' ', h('a', { href: '#/author/' + w.user_id }, w.author), ' (' + w.rating + ')'])) : null),
+    data.length ? h('div', {}, ...data.map((b) => h('div', { class: 'burime-item' },
+      burimeText(b),
+      h('div', { class: 'chips' },
+        h('b', { class: 'burime-score' }, (b.rating > 0 ? '+' : '') + b.rating),
+        h('span', {}, plural(b.n_votes, 'vote')),
+        b.user_id ? h('a', { href: '#/author/' + b.user_id }, b.author) : h('span', {}, 'anonymous'),
+        h('span', {}, fmtDate(b.created_at)),
+        me && me.id === b.user_id ? h('button', {
+          class: 'linkbtn danger',
+          onclick: async () => { if (!confirm(t('Delete your bouts-rimés?'))) return; await db.from('burimes').delete().eq('id', b.id); drawAccount(); route(); },
+        }, 'delete') : null),
+      burimeVoteBar(b))))
+      : h('p', { class: 'empty' }, 'No bouts-rimés yet.'));
+}
+
 // ---------- page: wallet (quills) ----------
 const REASONS = {
   'publication': 'Published a work', 'publication deleted': 'Deleted a work',
   'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work', 'gift': 'Gift from the administration',
   'bounty escrow': 'Offered quills for reviews (frozen)', 'bounty refund': 'Unused review quills came back',
   'bounty reward': 'Reward for a requested review', 'bounty reward taken back': 'Deleted a paid review',
+  'burime': 'Wrote a bouts-rimés', 'burime deleted': 'Deleted a bouts-rimés', 'rhymes': 'Added new rhymes',
 };
 const WORK_REF = ['publication', 'publication deleted', 'announcement', 'bounty escrow', 'bounty refund'];
 
@@ -845,6 +1035,7 @@ async function walletPage() {
         h('li', {}, '+100 · win a contest of the month'),
         h('li', {}, '+200 · be the commentator of the week (see “Contests”)'),
         h('li', {}, '+a gift · other members can give you quills'),
+        h('li', {}, '+5 / +3 / +100 · play bouts-rimés (see “Bouts-rimés”)'),
         h('li', {}, '+the reward · review a work marked 💰 (see “Reviews wanted”)'))),
     h('div', { class: 'box plum' }, h('h4', {}, 'Spend quills'),
       h('ul', {},
@@ -854,12 +1045,13 @@ async function walletPage() {
         h('li', { class: 'rank' }, 'Open your work and click “Announce on the main page”.'))));
   if (!me) { show(h('h2', {}, '🪶 Quills'), howTo, needLogin('Sign in to collect quills.')); return; }
 
-  const [{ data: balance }, { data: rows }, { data: wins }, { data: ads }, { data: weeks }, { data: gifts }] = await Promise.all([
+  const [{ data: balance }, { data: rows }, { data: wins }, { data: ads }, { data: weeks }, { data: brWins }, { data: gifts }] = await Promise.all([
     db.rpc('quill_balance', { uid: me.id }),
     db.from('quill_ledger').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(100),
     db.from('contest_winners').select('*').eq('user_id', me.id),
     db.from('announcements').select('work_id, ends_at, works(title)').eq('user_id', me.id).gt('ends_at', new Date().toISOString()),
     db.from('weekly_champions').select('*').eq('user_id', me.id),
+    db.from('burime_winners').select('week, rating').eq('user_id', me.id),
     db.from('gifts').select('id, from_user, to_user, note, giver:profiles!gifts_from_user_fkey(name), taker:profiles!gifts_to_user_fkey(name)')
       .order('created_at', { ascending: false }).limit(100),
   ]);
@@ -879,6 +1071,7 @@ async function walletPage() {
     ...(rows || []).map(ledgerItem),
     ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: t(w.kind === 'reviews' ? 'Review champion, {m}' : 'Contest winner, {m}', { m: fmtMonth(w.month) }), href: w.work_id ? '#/work/' + w.work_id : null })),
     ...(weeks || []).map((wk) => ({ when: wk.week, amount: 200, text: t('💬 Commentator of the week, {w} ({c})', { w: fmtWeek(wk.week), c: plural(wk.n_comments, 'comment') }), href: '#/contests' })),
+    ...(brWins || []).map((wk) => ({ when: wk.week, amount: 100, text: t('🎭 Bouts-rimés of the week, {w}', { w: fmtWeek(wk.week) }), href: '#/burime' })),
   ].sort((a, b) => (a.when < b.when ? 1 : -1));
 
   show(
@@ -1133,6 +1326,7 @@ function aboutPage() {
       ...qa('What are quills 🪶?', 'The site’s own currency. You get +10 for a publication (up to 5 a day), +5 for a review of 40+ characters on another author’s work (up to 10 a day) and +100 for a contest win. If you delete your work or your review, its quills are taken back. Spend 30 quills to show your work in “Announcements” on the main page and in the header banner for 24 hours.'),
       ...qa('What is the commentator of the week?', 'Every week, from Monday to Sunday (Moscow time), we count the comments of 40+ characters on works of other authors. Replies count too. The member with the most comments gets 200 quills automatically when the week ends. If two members have the same number, the one who started earlier that week wins. See the current race on the “Contests” page.'),
       ...qa('Can I give quills to someone?', 'Yes. Open the member’s page and click “Give quills”. Choose the amount and add a few kind words if you like. The quills move at once, and the gift cannot be taken back. Only you and the receiver see the gift in your wallets.'),
+      ...qa('What is bouts-rimés?', 'A game with fixed rhymes. The main page shows the newest quatrain. Rate it with a smiley, then add your own version on the same rhymes, take random rhymes, or (for authors) add a new set of rhymes. Your version becomes the new one on the main page. All versions are in the feed, best rating first. Quills: +5 for a bouts-rimés, +3 for new rhymes, +100 for the best bouts-rimés of the week.'),
       ...qa('Can I pay for reviews?', 'Yes. Open your work and fill in “Pay for reviews”: how many quills for one review and how many reviews you want. The whole sum is frozen at once. Every reader who writes a review of 40+ characters gets the reward automatically, once per work. When the reviews are used up, the offer closes. You can cancel any time and get the unused quills back. If a reviewer deletes a paid review, the reward goes back to you.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));
 }
