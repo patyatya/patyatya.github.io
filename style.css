@@ -79,7 +79,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
   padding: 18px 20px;
   margin-bottom: 18px;
 }
-.card h3 {
+main h3 { margin: 26px 0 8px; font-size: 1.3rem; }
+aside .card h3 {
   margin: -18px -20px 12px;
   padding: 10px 20px;
   font-size: 0.95rem;
