@@ -956,7 +956,7 @@ function burimeForm(rhymes, onDone, draftLines) {
   const tails = ['', '', '', ''];
   const last = inputs.map((x) => x.value);               // last accepted text (for the syllable limit)
   const lang = /[а-яё]/i.test(rhymes.join('')) ? 'ru' : 'en';
-  const setLine = (i, v) => { inputs[i].value = v.slice(0, 50); last[i] = inputs[i].value; meter(i); hints(i); };
+  const setLine = (i, v) => { inputs[i].value = v.replace(/\s+/g, ' ').replace(/^\s/, '').slice(0, 50); last[i] = inputs[i].value; meter(i); hints(i); };
   const hints = async (i) => {
     const m = await hintModel(lang);
     hintBoxes.forEach((b, j) => { if (j !== i) b.replaceChildren(); });
@@ -965,8 +965,12 @@ function burimeForm(rhymes, onDone, draftLines) {
     const v = inputs[i].value;
     const room = size - syllables(r[i]) - syllables(v);
     const used = new Set(inputs.flatMap((x) => x.value.toLowerCase().replace(/ё/g, 'е').match(/[\p{L}'-]+/gu) || []));
-    const { prefix, words } = wordHints(m, v, room, 3, used);
-    const join = (w) => (prefix ? v.slice(0, v.length - prefix.length) : v.replace(/\s*$/, v.trim() ? ' ' : '')) + w + ' ';
+    const hint = wordHints(m, v, room, 3, used), prefix = hint.prefix;
+    // a capital letter at the start of the line and after . ! ? …
+    const before = prefix ? v.slice(0, v.length - prefix.length) : v;
+    const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);
+    const words = hint.words.map((w) => (cap ? w[0].toUpperCase() + w.slice(1) : w));
+    const join = (w) => (prefix ? before : v.replace(/\s*$/, v.trim() ? ' ' : '')) + w + ' ';
     hintBoxes[i].replaceChildren(...words.map((w) => h('button', {
       type: 'button', class: 'hint',
       onmousedown: (ev) => ev.preventDefault(),   // keep the focus in the line
