@@ -1670,7 +1670,7 @@ const AI_STYLE = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSp
   'boxSizing', 'direction', 'tabSize', 'whiteSpace', 'overflowWrap', 'wordBreak'];
 const aiGhost = h('div', { class: 'ai-ghost', 'aria-hidden': 'true', hidden: true });
 document.body.append(aiGhost);
-let aiEl = null, aiTail = '';
+let aiEl = null, aiTail = '', aiPick = { text: null, word: null };
 function textLang(s) { return /[\u0590-\u05FF]/.test(s) ? 'he' : /[а-яё]/i.test(s) ? 'ru' : /[a-z]/i.test(s) ? 'en' : LANG; }
 function aiField(el) {
   return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !AI_SKIP.has(el.type)))
@@ -1688,8 +1688,19 @@ async function aiUpdate(el) {
   const m = await hintModel(textLang(v.slice(-300)), 1);
   if (aiEl !== el || el.value !== v || document.activeElement !== el) return;   // the text changed meanwhile
   if (!m) { aiHide(); return; }
-  const { words, prefix } = wordHints(m, line, 99, 1, new Set(), wordCount, 1);
-  const w = words[0];
+  // Against loops ("the world of the world of..."): the last 10 words are not offered again,
+  // and a new word is picked at random from the 3 best (50/30/20 %). The pick is kept while the text stays the same.
+  const recent = new Set((v.toLowerCase().replace(/ё/g, 'е').match(/[\p{L}'-]+/gu) || []).slice(-10));
+  const { words, prefix } = wordHints(m, line, 99, 6, new Set(), wordCount, 1);
+  const fresh = words.filter((x) => !recent.has(x));
+  const pool = (fresh.length ? fresh : words).slice(0, prefix ? 1 : 3);
+  let w;
+  if (aiPick.text === v && pool.includes(aiPick.word)) w = aiPick.word;
+  else {
+    const roll = Math.random();
+    w = pool[roll < 0.5 || pool.length < 2 ? 0 : roll < 0.8 || pool.length < 3 ? 1 : 2];
+    aiPick = { text: v, word: w };
+  }
   if (!w) { aiHide(); return; }
   const before = prefix ? line.slice(0, line.length - prefix.length) : line;
   const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);    // a capital letter at a line or sentence start
