@@ -22,5 +22,5 @@
   "wake_hour": 11,
   "sleep_hour": 3,
   "post_chance": 0.6,
-  "comment_chance": 0.16
+  "comment_chance": 0.6
 }
