@@ -124,6 +124,7 @@ async function route() {
     else if (page === 'works') await worksPage(params);
     else if (page === 'contests') await contestsPage(params);
     else if (page === 'reviews') await reviewsPage();
+    else if (page === 'wallet') await walletPage();
     else if (page === 'collection' && id) await collectionPage(Number(id));
     else if (page === 'collection-new') await collectionEditPage(null);
     else if (page === 'collection-edit' && id) await collectionEditPage(Number(id));
@@ -163,11 +164,13 @@ async function authorsPage() {
 
   const fresh = h('ul', {}, h('li', {}, '...'));
   const liked = h('ul', {}, h('li', {}, '...'));
+  const adsBox = h('div', {});
 
   show(
     h('div', { class: 'tabs' },
       h('a', { class: 'active', href: '#/' }, 'Authors'),
       h('a', { href: '#/works' }, 'Publications')),
+    adsBox,
     h('div', { class: 'duo' },
       h('div', { class: 'box teal' }, h('h4', {}, 'Fresh publications'), fresh,
         h('a', { href: '#/works' }, h('b', {}, 'All publications →'))),
@@ -175,6 +178,17 @@ async function authorsPage() {
         h('a', { href: '#/about' }, h('b', {}, 'How ratings work →')))),
     h('div', { class: 'toolbar' }, search, h('span', { class: 'rank' }, 'Sort:'), sort),
     list);
+
+  // Paid announcements (24 hours each)
+  db.from('announcement_feed').select('*').order('ends_at', { ascending: false }).limit(6).then(({ data }) => {
+    if (!data || !data.length) return;
+    adsBox.replaceChildren(h('div', { class: 'ads' },
+      h('h4', {}, '📣 Announcements', h('a', { class: 'rank', href: '#/wallet' }, ' · announce yours for 30 🪶')),
+      h('div', { class: 'ads-grid' }, ...data.map((w) => h('a', { class: 'ad', href: '#/work/' + w.id },
+        h('b', {}, w.title),
+        h('span', { class: 'ad-author' }, w.author + ' · ' + (GENRES[w.genre] || w.genre)),
+        h('span', { class: 'ad-text' }, w.excerpt))))));
+  });
 
   // Two small boxes on top
   db.from('work_stats').select('id, title, author').order('created_at', { ascending: false }).limit(4)
@@ -366,9 +380,26 @@ async function workPage(id) {
       loadSidebars();
     },
   }, w.wants_reviews ? '✍ Stop asking for reviews' : '✍ Ask for reviews');
+  // Announce for quills
+  const adMsg = h('span', { class: 'msg' });
+  const adBtn = h('button', { class: 'linkbtn' }, '📣 Announce on the main page (30 🪶)');
+  if (mine) {
+    db.from('announcements').select('ends_at').eq('work_id', id).gt('ends_at', new Date().toISOString()).maybeSingle()
+      .then(({ data }) => { if (data) { adBtn.disabled = true; adBtn.textContent = '📣 Announced until ' + new Date(data.ends_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } });
+    adBtn.onclick = async () => {
+      if (!confirm('Spend 30 quills to show this work on the main page for 24 hours?')) return;
+      const { data: until, error: e } = await db.rpc('announce_work', { wid: id });
+      if (e) { setMsg(adMsg, e.message); return; }
+      adBtn.disabled = true;
+      adBtn.textContent = '📣 Announced until ' + new Date(until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      setMsg(adMsg, '');
+      drawAccount(); loadBanner();
+    };
+  }
   const tools = mine ? h('div', { class: 'chips' },
     h('a', { href: '#/edit/' + id }, '✎ Edit'),
     asksBtn,
+    adBtn, adMsg,
     h('button', {
       class: 'linkbtn danger',
       onclick: async () => {
@@ -622,6 +653,53 @@ async function contestsPage(params) {
     archive.length ? h('ul', { class: 'side-list' }, ...archive) : null);
 }
 
+// ---------- page: wallet (quills) ----------
+const REASONS = {
+  'publication': 'Published a work', 'publication deleted': 'Deleted a work',
+  'review': 'Wrote a review', 'review deleted': 'Deleted a review', 'announcement': 'Announced a work',
+};
+
+async function walletPage() {
+  const howTo = h('div', { class: 'duo' },
+    h('div', { class: 'box teal' }, h('h4', {}, 'Earn quills'),
+      h('ul', {},
+        h('li', {}, '+10 · publish a work (up to 5 a day)'),
+        h('li', {}, '+5 · write a review: 40+ characters on another author’s work (up to 10 a day)'),
+        h('li', {}, '+100 · win a contest of the month'))),
+    h('div', { class: 'box plum' }, h('h4', {}, 'Spend quills'),
+      h('ul', {},
+        h('li', {}, '30 · announce your work on the main page for 24 hours'),
+        h('li', { class: 'rank' }, 'Open your work and click “Announce on the main page”.'))));
+  if (!me) { show(h('h2', {}, '🪶 Quills'), howTo, needLogin('Sign in to collect quills.')); return; }
+
+  const [{ data: balance }, { data: rows }, { data: wins }, { data: ads }] = await Promise.all([
+    db.rpc('quill_balance', { uid: me.id }),
+    db.from('quill_ledger').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(100),
+    db.from('contest_winners').select('*').eq('user_id', me.id),
+    db.from('announcements').select('work_id, ends_at, works(title)').eq('user_id', me.id).gt('ends_at', new Date().toISOString()),
+  ]);
+  const history = [
+    ...(rows || []).map((r) => ({ when: r.created_at, amount: r.amount, text: REASONS[r.reason] || r.reason, ref: r.reason.startsWith('publication') || r.reason === 'announcement' ? r.ref_id : null })),
+    ...(wins || []).map((w) => ({ when: w.month, amount: 100, text: (w.kind === 'reviews' ? 'Review champion, ' : 'Contest winner, ') + fmtMonth(w.month), ref: w.work_id })),
+  ].sort((a, b) => (a.when < b.when ? 1 : -1));
+
+  show(
+    h('div', { class: 'wallet-head' },
+      h('div', { class: 'wallet-big' }, '🪶 ', h('b', {}, balance ?? 0)),
+      h('div', {}, h('h2', {}, 'My quills'), h('p', { class: 'rank' }, 'The site’s own currency. You cannot buy it: only earn it by writing and reading.'))),
+    howTo,
+    ads && ads.length ? h('h3', {}, '📣 My announcements now') : null,
+    ads && ads.length ? h('ul', { class: 'side-list' }, ...ads.map((a) => h('li', {},
+      h('a', { href: '#/work/' + a.work_id }, a.works ? a.works.title : 'work'),
+      h('span', { class: 'sub' }, 'until ' + new Date(a.ends_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))))) : null,
+    h('h3', {}, 'History'),
+    history.length ? h('div', { class: 'ledger' }, ...history.map((x) => h('div', { class: 'ledger-row' },
+      h('span', { class: 'rank' }, fmtDate(x.when)),
+      x.ref ? h('a', { href: '#/work/' + x.ref }, x.text) : h('span', {}, x.text),
+      h('b', { class: x.amount >= 0 ? 'plus' : 'minus' }, (x.amount >= 0 ? '+' : '') + x.amount))))
+      : h('p', { class: 'rank' }, 'Nothing yet. Publish a work or write a review to get your first quills.'));
+}
+
 // ---------- page: reviews wanted ----------
 async function reviewsPage() {
   const { data, error } = await db.from('work_stats').select('*').eq('wants_reviews', true)
@@ -846,6 +924,7 @@ function aboutPage() {
       ...qa('What are topics?', 'A topic says what a work is about: love, nature, the city and so on. You can find all works on one topic in “Publications”.'),
       ...qa('How do I get reviews?', 'Open your work and click “Ask for reviews” (or tick the box when you publish). Your work appears in “Reviews wanted”, where readers look for works to comment on.'),
       ...qa('What is a collection?', 'A small book made of your works. On your author page click “+ New collection”, give it a title and choose works in the order you like.'),
+      ...qa('What are quills 🪶?', 'The site’s own currency. You get +10 for a publication (up to 5 a day), +5 for a review of 40+ characters on another author’s work (up to 10 a day) and +100 for a contest win. If you delete your work or your review, its quills are taken back. Spend 30 quills to show your work in “Announcements” on the main page and in the header banner for 24 hours.'),
       ...qa('Can I delete things?', 'Yes. You can edit or delete your works, and delete your comments. Authors can also delete comments under their own works.')));
 }
 
@@ -854,9 +933,12 @@ function drawAccount() {
   const box = $('account');
   if (me) {
     const name = myProfile ? myProfile.name : me.email;
+    const purse = h('a', { class: 'purse', href: '#/wallet', title: 'My quills' }, '🪶 …');
     box.replaceChildren('Hi, ', h('a', { href: '#/author/' + me.id }, h('b', {}, name)),
+      h('span', { class: 'dot' }, '•'), purse,
       h('span', { class: 'dot' }, '•'),
       h('button', { class: 'linkbtn', onclick: () => db.auth.signOut() }, 'Sign out'));
+    db.rpc('quill_balance', { uid: me.id }).then(({ data }) => { purse.textContent = '🪶 ' + (data ?? 0); });
   } else {
     box.replaceChildren(h('a', { href: '#/login' }, 'Sign in'), h('span', { class: 'dot' }, '•'), h('a', { href: '#/signup' }, 'Sign up'));
   }
@@ -893,8 +975,12 @@ async function loadSidebars() {
 
 let bannerTimer;
 async function loadBanner() {
-  const { data } = await db.from('work_stats').select('id, title, author').order('created_at', { ascending: false }).limit(5);
+  // Paid announcements first; if there are none, the newest works
+  const { data: ads } = await db.from('announcement_feed').select('id, title, author').order('ends_at', { ascending: false }).limit(10);
+  const { data: fresh } = await db.from('work_stats').select('id, title, author').order('created_at', { ascending: false }).limit(5);
+  const data = ads && ads.length ? ads : fresh;
   if (!data || !data.length) return;
+  $('banner-label').textContent = ads && ads.length ? '📣 Announcement' : 'Publication';
   let i = 0;
   const draw = () => {
     const w = data[i % data.length];
