@@ -489,43 +489,72 @@ async function workPage(id) {
   const commentsBox = h('div', {});
   async function loadComments() {
     const { data, error: e } = await db.from('comments')
-      .select('id, user_id, content, created_at, profiles!comments_user_id_fkey(name, avatar_url)').eq('work_id', id).order('created_at', { ascending: true });
+      .select('id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, avatar_url), answered:profiles!comments_reply_to_fkey(name)')
+      .eq('work_id', id).order('created_at', { ascending: true });
     if (e) { commentsBox.replaceChildren(errorBox(e)); return; }
     if (!data.length) { commentsBox.replaceChildren(h('p', { class: 'rank' }, 'No comments yet. Be the first!')); return; }
-    commentsBox.replaceChildren(...data.map((c) => {
-      const name = c.profiles ? c.profiles.name : 'unknown';
-      const canDelete = me && (me.id === c.user_id || mine);
-      return h('div', { class: 'comment' },
-        avatar(name, 'tiny', c.profiles ? c.profiles.avatar_url : null),
-        h('div', {},
-          h('div', { class: 'head' }, h('a', { href: '#/author/' + c.user_id }, name), ' · ' + fmtDate(c.created_at),
-            canDelete ? h('button', {
-              class: 'linkbtn danger', style: 'margin-left:8px',
-              onclick: async () => { await db.from('comments').delete().eq('id', c.id); loadComments(); loadSidebars(); drawBounty(); drawAccount(); },
-            }, 'delete') : null),
-          h('p', {}, c.content)));
-    }));
+    // Threads one level deep: top comments, each followed by its replies
+    const replies = new Map();
+    for (const c of data) if (c.parent_id) (replies.get(c.parent_id) || replies.set(c.parent_id, []).get(c.parent_id)).push(c);
+    const tops = data.filter((c) => !c.parent_id);
+    commentsBox.replaceChildren(...tops.map((t) => h('div', { class: 'thread' },
+      commentNode(t), ...(replies.get(t.id) || []).map(commentNode))));
   }
 
-  let commentForm;
-  if (me) {
-    const ta = h('textarea', { placeholder: 'Write a comment...', maxLength: 3000, required: true });
+  function commentNode(c) {
+    const name = c.profiles ? c.profiles.name : 'unknown';
+    const canDelete = me && (me.id === c.user_id || mine);
+    const slot = h('div', {});
+    return h('div', { class: 'comment' + (c.parent_id ? ' reply' : '') },
+      avatar(name, 'tiny', c.profiles ? c.profiles.avatar_url : null),
+      h('div', {},
+        h('div', { class: 'head' }, h('a', { href: '#/author/' + c.user_id }, name),
+          c.answered ? h('span', { class: 'to' }, ' → ' + c.answered.name) : null,
+          ' · ' + fmtDate(c.created_at),
+          me ? h('button', {
+            class: 'linkbtn', style: 'margin-left:10px',
+            onclick: () => {
+              if (slot.firstChild) { slot.replaceChildren(); return; }
+              slot.replaceChildren(commentFormFor(c.id, name, () => slot.replaceChildren()));
+              slot.querySelector('textarea').focus();
+            },
+          }, 'reply') : null,
+          canDelete ? h('button', {
+            class: 'linkbtn danger', style: 'margin-left:8px',
+            onclick: async () => {
+              if (!c.parent_id && !confirm('Delete this comment? The replies to it will be deleted too.')) return;
+              await db.from('comments').delete().eq('id', c.id); loadComments(); loadSidebars(); drawBounty(); drawAccount();
+            },
+          }, 'delete') : null),
+        h('p', {}, c.content),
+        slot));
+  }
+
+  // One form maker for new comments and for replies
+  function commentFormFor(parentId, parentName, done) {
+    const ta = h('textarea', { placeholder: parentId ? 'Reply to ' + parentName + '...' : 'Write a comment...', maxLength: 3000, required: true });
     const msg = h('p', { class: 'msg' });
-    const btn = h('button', { class: 'btn teal', type: 'submit' }, 'Send comment');
-    commentForm = h('form', {
-      class: 'form',
+    const btn = h('button', { class: 'btn teal' + (parentId ? ' small' : ''), type: 'submit' }, parentId ? 'Send reply' : 'Send comment');
+    return h('form', {
+      class: 'form' + (parentId ? ' reply-form' : ''),
       onsubmit: async (e) => {
         e.preventDefault();
         const content = ta.value.trim();
         if (!content) return;
         btn.disabled = true;
-        const { error: err } = await db.from('comments').insert({ work_id: id, content });
+        const { error: err } = await db.from('comments').insert({ work_id: id, content, parent_id: parentId });
         btn.disabled = false;
         if (err) { setMsg(msg, err.message); return; }
         ta.value = ''; setMsg(msg, '');
+        if (done) done();
         loadComments(); loadSidebars(); drawBounty(); drawAccount();
       },
     }, ta, h('div', {}, btn), msg);
+  }
+
+  let commentForm;
+  if (me) {
+    commentForm = commentFormFor(null);
   } else {
     commentForm = h('p', { class: 'rank' }, h('a', { href: '#/login' }, 'Sign in'), ' to leave a comment.');
   }

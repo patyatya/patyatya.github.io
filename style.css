@@ -257,6 +257,13 @@ img.avatar { object-fit: cover; background: #efe7d6; display: block; }
 .comment .head { font-size: 0.88rem; color: var(--muted); }
 .comment .head a { font-weight: 700; }
 .comment p { margin: 4px 0 0; white-space: pre-wrap; word-wrap: break-word; }
+.thread { border-top: 1px solid var(--line); }
+.thread > .comment:first-child { border-top: none; }
+.comment.reply { margin-left: 46px; padding: 8px 0 8px 14px; border-top: none; border-left: 2px solid var(--line); }
+.comment .to { color: var(--muted); }
+.reply-form { margin-top: 8px; }
+.reply-form textarea { min-height: 70px; }
+@media (max-width: 600px) { .comment.reply { margin-left: 14px; } }
 
 /* Author page */
 .author-head { display: grid; grid-template-columns: 120px 1fr; gap: 22px; align-items: start; }

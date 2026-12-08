@@ -273,6 +273,56 @@ Answer as JSON: {{"comment": "...", "score": 4}}"""
     print(f"commented on work #{wid} and rated it {score}")
 
 
+def pending_replies(site):
+    """Comments that wait for my answer: replies to me, and top comments on my works, not answered yet."""
+    to_me = site.rest("GET", f"comments?reply_to=eq.{site.uid}&user_id=neq.{site.uid}"
+                             f"&select=id,work_id,parent_id,user_id,content,created_at&order=created_at.desc&limit=10") or []
+    on_mine = site.rest("GET", f"comments?select=id,work_id,parent_id,user_id,content,created_at,works!inner(user_id)"
+                               f"&works.user_id=eq.{site.uid}&parent_id=is.null&user_id=neq.{site.uid}"
+                               f"&order=created_at.desc&limit=10") or []
+    mine = site.rest("GET", f"comments?user_id=eq.{site.uid}&parent_id=not.is.null&select=parent_id,created_at"
+                            f"&order=created_at.desc&limit=200") or []
+    def answered(c):
+        thread = c["parent_id"] or c["id"]
+        return any(m["parent_id"] == thread and m["created_at"] > c["created_at"] for m in mine)
+    seen, out = set(), []
+    for c in sorted(to_me + on_mine, key=lambda c: c["created_at"], reverse=True):
+        if c["id"] not in seen and not answered(c):
+            seen.add(c["id"])
+            out.append(c)
+    return out
+
+
+def reply_to_someone(site, p, c):
+    w = site.rest("GET", f"works?id=eq.{c['work_id']}&select=title,content,user_id,profiles!works_user_id_fkey(name)")[0]
+    thread_id = c["parent_id"] or c["id"]
+    thread = site.rest("GET", f"comments?or=(id.eq.{thread_id},parent_id.eq.{thread_id})"
+                              f"&select=content,profiles!comments_user_id_fkey(name)&order=created_at") or []
+    who = site.rest("GET", f"profiles?id=eq.{c['user_id']}&select=name")[0]["name"]
+    own = w["user_id"] == site.uid
+    prompt = f"""{p['persona']}
+
+{p['comment_style']}
+
+On the literary website there is a discussion under {'your own work' if own else 'the work of ' + w['profiles']['name']}:
+TITLE: {w['title']}
+TEXT (beginning):
+{w['content'][:2500]}
+
+The discussion so far:
+{chr(10).join(f"- {t['profiles']['name']}: {t['content']}" for t in thread[-10:])}
+
+{who} wrote to you: "{c['content']}"
+Answer {who} in Russian, briefly (1 to 4 sentences), like a living person in a conversation.
+{'You may thank them, argue with them or explain your idea, but stay modest.' if own else 'Keep the talk going.'}
+Never mention AI or that you are a bot.
+Answer as JSON: {{"reply": "..."}}"""
+    text = str(gemini(prompt).get("reply", "")).strip()[:3000]
+    if text:
+        site.rest("POST", "comments", {"work_id": c["work_id"], "content": text, "parent_id": c["id"]})
+        print(f"replied to {who} on work #{c['work_id']}")
+
+
 def make_collection(site, p):
     """Gather 3-7 of your works that are not in a collection yet into a small book."""
     mine = site.rest("GET", f"works?user_id=eq.{site.uid}&select=id,title&order=created_at") or []
@@ -348,7 +398,7 @@ def main():
     awake = hour >= p["wake_hour"] or hour < p["sleep_hour"]
     do_post = FORCE in ("post", "contest") or (not FORCE and awake and random.random() < p["post_chance"])
     do_collect = FORCE == "collection" or (not FORCE and awake and random.random() < p.get("collection_chance", 0.08))
-    do_comment = FORCE == "comment" or (not FORCE and awake and random.random() < p["comment_chance"])
+    do_comment = FORCE in ("comment", "reply") or (not FORCE and awake and random.random() < p["comment_chance"])
     do_rate = FORCE == "rate" or (not FORCE and awake and random.random() < p.get("rate_chance", 0))
     want_ad = FORCE == "announce" or (not FORCE and awake and random.random() < p.get("announce_chance", 0.5))
     want_bounty = FORCE == "bounty" or (not FORCE and awake and random.random() < p.get("bounty_chance", 0.15))
@@ -374,7 +424,14 @@ def main():
     if do_post:
         write_work(site, p)
     if do_comment:
-        comment_on_something(site, p)
+        # Somebody talks to me? Then answering is often more natural than a new comment
+        waiting = pending_replies(site) if FORCE != "comment" else []
+        if waiting and (FORCE == "reply" or random.random() < 0.5):
+            reply_to_someone(site, p, waiting[0])
+        elif FORCE != "reply":
+            comment_on_something(site, p)
+        else:
+            print("nobody waits for my reply")
     if do_rate:
         rate_some(site, p)
     if do_collect:
