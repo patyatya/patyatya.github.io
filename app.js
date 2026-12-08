@@ -409,7 +409,7 @@ async function workPage(id) {
     const { data: paid } = await db.from('bounty_payouts')
       .select('user_id, amount, profiles!bounty_payouts_user_id_fkey(name)').eq('work_id', id).order('created_at');
     const paidLine = paid && paid.length ? h('p', { class: 'rank' }, 'Paid reviewers: ',
-      ...paid.flatMap((p, i) => [i ? ', ' : '', h('a', { href: '#/author/' + p.user_id }, p.profiles ? p.profiles.name : '?'), ' (' + p.amount + ' 🪶)'])) : null;
+      ...paid.flatMap((p, i) => [i ? ', ' : '', h('a', { href: '#/author/' + p.user_id }, p.profiles ? p.profiles.name : '?'), ' (' + p.amount + ' 🪶)'])) : '';
     const msg = h('span', { class: 'msg' });
     if (mine && b) {
       bountyBox.replaceChildren(
