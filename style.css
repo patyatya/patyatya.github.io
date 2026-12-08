@@ -196,6 +196,8 @@ textarea.big { min-height: 320px; font-family: var(--serif); font-size: 1.05rem;
   font-weight: 700;
   color: #fff;
 }
+img.avatar { object-fit: cover; background: #efe7d6; display: block; }
+.pic-row { display: flex; gap: 12px; align-items: center; }
 .avatar.big { width: 120px; height: 120px; font-size: 3rem; border-radius: 28px; }
 .avatar.tiny { width: 34px; height: 34px; font-size: 0.95rem; border-radius: 10px; }
 

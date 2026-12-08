@@ -94,7 +94,8 @@ def weighted_choice(weights):
 
 def sync_profile(site, p):
     site.rest("PATCH", f"profiles?id=eq.{site.uid}",
-              {"name": p["name"], "bio": p["bio"], "city": p["city"], "birth_year": p["birth_year"]})
+              {"name": p["name"], "bio": p["bio"], "city": p["city"], "birth_year": p["birth_year"],
+               "avatar_url": p.get("avatar")})
 
 
 def standing(site):
@@ -126,7 +127,7 @@ def ambition(st):
 
 def announce_best(site, p):
     """Spend 30 quills to put one of your best recent works on the main page for 24 hours."""
-    active = site.rest("GET", f"announcements?user_id=eq.{site.uid}&ends_at=gt.{datetime.datetime.now(datetime.timezone.utc).isoformat()}&select=work_id") or []
+    active = site.rest("GET", f"announcements?user_id=eq.{site.uid}&ends_at=gt.{datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}&select=work_id") or []
     if active:
         print("already have an active announcement")
         return

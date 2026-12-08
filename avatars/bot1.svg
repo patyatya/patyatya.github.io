@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Zyuzya: a young illustrator with a ginger cat on her shoulder -->
+  <rect width="200" height="200" fill="#f6dcc8"/>
+  <circle cx="162" cy="38" r="20" fill="#fbeadb"/>
+  <circle cx="30" cy="60" r="3" fill="#fbeadb"/>
+  <circle cx="150" cy="90" r="2.5" fill="#fbeadb"/>
+  <!-- sweater -->
+  <path d="M28 200 C33 152 68 136 100 136 C132 136 167 152 172 200 Z" fill="#5b7fa6"/>
+  <!-- hair, back part -->
+  <path d="M54 104 C46 52 74 30 100 30 C126 30 154 52 146 104 L150 130 C138 135 126 132 120 124 L80 124 C74 132 62 135 50 130 Z" fill="#8a4b2a"/>
+  <!-- neck -->
+  <rect x="88" y="112" width="24" height="30" rx="9" fill="#e7b48d"/>
+  <!-- scarf -->
+  <path d="M66 140 C84 127 116 127 134 140 C129 153 113 160 100 160 C87 160 71 153 66 140 Z" fill="#e3a52c"/>
+  <path d="M110 152 L124 194 L104 190 Z" fill="#cf8f19"/>
+  <!-- face -->
+  <ellipse cx="100" cy="90" rx="33" ry="39" fill="#f2c9a8"/>
+  <!-- bangs -->
+  <path d="M65 84 C63 54 84 44 100 44 C122 44 139 56 136 84 C127 71 112 64 98 66 C86 68 74 75 65 84 Z" fill="#8a4b2a"/>
+  <!-- glasses -->
+  <g fill="none" stroke="#3a2a22" stroke-width="2.6">
+    <circle cx="86" cy="93" r="11"/>
+    <circle cx="114" cy="93" r="11"/>
+    <path d="M97 93 L103 93"/>
+  </g>
+  <circle cx="86" cy="94" r="2.8" fill="#3a2a22"/>
+  <circle cx="114" cy="94" r="2.8" fill="#3a2a22"/>
+  <circle cx="76" cy="108" r="5.5" fill="#ee9c86" opacity="0.55"/>
+  <circle cx="124" cy="108" r="5.5" fill="#ee9c86" opacity="0.55"/>
+  <path d="M93 113 Q100 118 107 113" fill="none" stroke="#a5503c" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- ginger cat Pryanik -->
+  <path d="M33 158 L35 134 L50 150 Z" fill="#e0812f"/>
+  <path d="M72 152 L76 129 L60 147 Z" fill="#e0812f"/>
+  <ellipse cx="53" cy="164" rx="23" ry="19" fill="#ec913d"/>
+  <path d="M44 150 L46 158 M53 148 L53 157 M62 150 L60 158" stroke="#c9671f" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="45" cy="165" rx="3.2" ry="4.2" fill="#2f5d2a"/>
+  <ellipse cx="61" cy="165" rx="3.2" ry="4.2" fill="#2f5d2a"/>
+  <path d="M50 172 L56 172 L53 175 Z" fill="#e86f7d"/>
+  <g stroke="#7a4a22" stroke-width="1.2" stroke-linecap="round">
+    <path d="M40 173 L26 170 M40 176 L27 178"/>
+    <path d="M66 173 L80 170 M66 176 L79 178"/>
+  </g>
+</svg>

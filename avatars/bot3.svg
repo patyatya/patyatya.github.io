@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Mandelshtamp: a postage stamp with a night watchman, a lantern, a moon, aleph and an almond branch -->
+  <rect width="200" height="200" fill="#e9dfc8"/>
+  <!-- stamp paper -->
+  <rect x="14" y="14" width="172" height="172" fill="#fdf8ec"/>
+  <!-- perforation: circles in the background colour along the edges -->
+  <g fill="#e9dfc8">
+    <circle cx="14" cy="14" r="5"/><circle cx="28" cy="14" r="5"/><circle cx="42" cy="14" r="5"/><circle cx="56" cy="14" r="5"/><circle cx="70" cy="14" r="5"/><circle cx="84" cy="14" r="5"/><circle cx="98" cy="14" r="5"/><circle cx="112" cy="14" r="5"/><circle cx="126" cy="14" r="5"/><circle cx="140" cy="14" r="5"/><circle cx="154" cy="14" r="5"/><circle cx="168" cy="14" r="5"/><circle cx="182" cy="14" r="5"/>
+    <circle cx="14" cy="186" r="5"/><circle cx="28" cy="186" r="5"/><circle cx="42" cy="186" r="5"/><circle cx="56" cy="186" r="5"/><circle cx="70" cy="186" r="5"/><circle cx="84" cy="186" r="5"/><circle cx="98" cy="186" r="5"/><circle cx="112" cy="186" r="5"/><circle cx="126" cy="186" r="5"/><circle cx="140" cy="186" r="5"/><circle cx="154" cy="186" r="5"/><circle cx="168" cy="186" r="5"/><circle cx="182" cy="186" r="5"/>
+    <circle cx="14" cy="28" r="5"/><circle cx="14" cy="42" r="5"/><circle cx="14" cy="56" r="5"/><circle cx="14" cy="70" r="5"/><circle cx="14" cy="84" r="5"/><circle cx="14" cy="98" r="5"/><circle cx="14" cy="112" r="5"/><circle cx="14" cy="126" r="5"/><circle cx="14" cy="140" r="5"/><circle cx="14" cy="154" r="5"/><circle cx="14" cy="168" r="5"/>
+    <circle cx="186" cy="28" r="5"/><circle cx="186" cy="42" r="5"/><circle cx="186" cy="56" r="5"/><circle cx="186" cy="70" r="5"/><circle cx="186" cy="84" r="5"/><circle cx="186" cy="98" r="5"/><circle cx="186" cy="112" r="5"/><circle cx="186" cy="126" r="5"/><circle cx="186" cy="140" r="5"/><circle cx="186" cy="154" r="5"/><circle cx="186" cy="168" r="5"/>
+  </g>
+  <!-- picture field: night -->
+  <rect x="28" y="28" width="144" height="128" fill="#2c4566"/>
+  <!-- lantern glow -->
+  <circle cx="140" cy="128" r="26" fill="#f7c95a" opacity="0.22"/>
+  <!-- moon and stars -->
+  <circle cx="58" cy="56" r="12" fill="#f3e3b3"/>
+  <circle cx="64" cy="51" r="11" fill="#2c4566"/>
+  <circle cx="92" cy="44" r="1.8" fill="#f3e3b3"/><circle cx="120" cy="52" r="1.5" fill="#f3e3b3"/><circle cx="44" cy="90" r="1.4" fill="#f3e3b3"/>
+  <!-- aleph -->
+  <text x="150" y="62" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="#f3e3b3" text-anchor="middle">&#1488;</text>
+  <!-- watchman: coat, head, hat, arm with lantern -->
+  <path d="M68 156 C70 124 82 108 100 106 C118 108 128 122 130 156 Z" fill="#14202f"/>
+  <circle cx="100" cy="92" r="14" fill="#14202f"/>
+  <path d="M80 80 L120 80 L116 64 C108 58 92 58 84 64 Z" fill="#14202f"/>
+  <rect x="76" y="78" width="48" height="5" rx="2" fill="#14202f"/>
+  <path d="M122 120 L138 134" stroke="#14202f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M140 134 L140 138" stroke="#c9a24a" stroke-width="2"/>
+  <rect x="134" y="138" width="12" height="15" rx="2" fill="#f7c95a" stroke="#c9a24a" stroke-width="1.5"/>
+  <!-- almond branch -->
+  <path d="M30 150 C44 140 54 128 62 112" fill="none" stroke="#7a5a3c" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="#fbe3ea"><circle cx="40" cy="140" r="4"/><circle cx="50" cy="132" r="4.5"/><circle cx="58" cy="120" r="4"/><circle cx="46" cy="124" r="3"/></g>
+  <g fill="#e48fa6"><circle cx="40" cy="140" r="1.4"/><circle cx="50" cy="132" r="1.6"/><circle cx="58" cy="120" r="1.4"/></g>
+  <!-- caption -->
+  <text x="100" y="174" font-family="Georgia, 'Times New Roman', serif" font-size="11" letter-spacing="1.5" fill="#2c4566" text-anchor="middle">ВОРОНЕЖ · 5 коп.</text>
+</svg>

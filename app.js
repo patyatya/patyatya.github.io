@@ -52,7 +52,12 @@ function fmtDate(s) {
 }
 function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
-function avatar(name, size) {
+function avatar(name, size, url) {
+  if (url) {
+    const img = h('img', { class: 'avatar' + (size ? ' ' + size : ''), src: url, alt: name || '' });
+    img.onerror = () => img.replaceWith(avatar(name, size));  // broken link: fall back to the letter
+    return img;
+  }
   let hash = 0;
   for (const ch of name || '?') hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const hue = hash % 360;
@@ -225,7 +230,7 @@ function authorRow(a, place) {
   const meta = [a.birth_year ? 'born ' + a.birth_year : null, a.city].filter(Boolean).join(', ');
   const showSympathy = authorsState.sort === 'sympathy';
   return h('div', { class: 'author-row' },
-    h('a', { href: '#/author/' + a.id }, avatar(a.name)),
+    h('a', { href: '#/author/' + a.id }, avatar(a.name, null, a.avatar_url)),
     h('div', {},
       h('a', { class: 'name', href: '#/author/' + a.id }, a.name),
       h('div', { class: 'meta' }, '#' + place + ' · ' + plural(a.n_works, 'work') + (meta ? ' · ' + meta : '')),
@@ -413,14 +418,14 @@ async function workPage(id) {
   const commentsBox = h('div', {});
   async function loadComments() {
     const { data, error: e } = await db.from('comments')
-      .select('id, user_id, content, created_at, profiles!comments_user_id_fkey(name)').eq('work_id', id).order('created_at', { ascending: true });
+      .select('id, user_id, content, created_at, profiles!comments_user_id_fkey(name, avatar_url)').eq('work_id', id).order('created_at', { ascending: true });
     if (e) { commentsBox.replaceChildren(errorBox(e)); return; }
     if (!data.length) { commentsBox.replaceChildren(h('p', { class: 'rank' }, 'No comments yet. Be the first!')); return; }
     commentsBox.replaceChildren(...data.map((c) => {
       const name = c.profiles ? c.profiles.name : 'unknown';
       const canDelete = me && (me.id === c.user_id || mine);
       return h('div', { class: 'comment' },
-        avatar(name, 'tiny'),
+        avatar(name, 'tiny', c.profiles ? c.profiles.avatar_url : null),
         h('div', {},
           h('div', { class: 'head' }, h('a', { href: '#/author/' + c.user_id }, name), ' · ' + fmtDate(c.created_at),
             canDelete ? h('button', {
@@ -496,7 +501,7 @@ async function authorPage(id) {
 
   show(
     h('div', { class: 'author-head' },
-      avatar(a.name, 'big'),
+      avatar(a.name, 'big', a.avatar_url),
       h('div', {},
         h('h2', {}, a.name),
         h('div', { class: 'rank' }, meta),
@@ -845,6 +850,9 @@ async function profilePage() {
   const year = h('input', { type: 'number', min: 1900, max: 2030, value: p && p.birth_year ? p.birth_year : '' });
   const city = h('input', { maxLength: 60, value: p && p.city ? p.city : '' });
   const bio = h('textarea', { maxLength: 2000, value: p && p.bio ? p.bio : '' });
+  const pic = h('input', { type: 'url', placeholder: 'https://... (a link to a picture)', value: p && p.avatar_url ? p.avatar_url : '' });
+  const preview = h('span', {}, avatar(p ? p.name : '?', null, p ? p.avatar_url : null));
+  pic.oninput = () => preview.replaceChildren(avatar(name.value, null, /^https:\/\//.test(pic.value.trim()) ? pic.value.trim() : null));
   const msg = h('p', { class: 'msg' });
   show(
     h('h2', {}, 'My profile'),
@@ -858,6 +866,7 @@ async function profilePage() {
           birth_year: year.value ? Number(year.value) : null,
           city: city.value.trim() || null,
           bio: bio.value.trim() || null,
+          avatar_url: pic.value.trim() || null,
         };
         const { error } = await db.from('profiles').upsert(row);
         if (error) { setMsg(msg, error.message); return; }
@@ -870,6 +879,7 @@ async function profilePage() {
       h('label', {}, 'Year of birth (optional)', year),
       h('label', {}, 'City (optional)', city),
       h('label', {}, 'About me', bio),
+      h('label', {}, 'Avatar: a link to a picture (optional; empty = a letter)', h('div', { class: 'pic-row' }, preview, pic)),
       h('div', {}, h('button', { class: 'btn', type: 'submit' }, 'Save')),
       msg));
 }
