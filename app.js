@@ -681,7 +681,8 @@ async function writePage(editId) {
     work = data;
   }
   // a quatrain sent here by "📖 Publish" in the bouts-rimés game
-  const pre = work ? null : JSON.parse(localStorage.getItem(WORK_PREFILL) || 'null');
+  // (read once when the tab opens: this page can be drawn twice while signing in, so do not take it from storage here)
+  const pre = work ? null : workPrefill;
   if (pre) localStorage.removeItem(WORK_PREFILL);
   const src = work || pre;
   const title = h('input', { maxLength: 150, required: true, value: src ? src.title : '' });
@@ -746,6 +747,7 @@ async function writePage(editId) {
           : await db.from('works').insert(row).select('id').single();
         btn.disabled = false;
         if (res.error) { setMsg(msg, res.error.message); return; }
+        if (pre) workPrefill = null;
         if (!active && Number(reward.value) > 0) {
           const { error: e2 } = await db.rpc('offer_bounty', { wid: res.data.id, reward: Number(reward.value), reviews: 1 });
           if (e2) {
@@ -1208,6 +1210,7 @@ async function burimeCard(box, flash) {
 
 // The game alone, in the language chosen under "✍ Write a poem"
 const WORK_PREFILL = 'work-prefill';
+let workPrefill = JSON.parse(localStorage.getItem(WORK_PREFILL) || 'null');   // what this tab was opened with
 async function playPage(lang) {
   if (!['ru', 'en', 'he'].includes(lang)) lang = LANG;
   const slot = h('div', {});
