@@ -3,31 +3,160 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Artem</title>
+  <title>Patyatya</title>
   <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
     body {
-      margin: 0;
-      min-height: 100vh;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #fff;
+      background: linear-gradient(120deg, #ff6b9d, #c56cf0, #4b7bec, #26de81, #fed330);
+      background-size: 400% 400%;
+      animation: bg-shift 16s ease infinite;
+    }
+    @keyframes bg-shift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Floating bubbles in the background */
+    .bubble {
+      position: absolute;
+      bottom: -120px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      animation: rise linear infinite;
+      pointer-events: none;
+    }
+    @keyframes rise {
+      to { transform: translateY(-120vh) rotate(360deg); }
+    }
+
+    /* The big swinging button */
+    .stage {
+      position: relative;
+      height: 100%;
       display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 1;
+    }
+    .rope {
+      width: 4px;
+      height: 32vh;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 2px;
+    }
+    .pendulum {
+      transform-origin: top center;
+      opacity: 0;
+      animation: drop-in 1s cubic-bezier(.2, 1.4, .4, 1) forwards,
+                 swing 3.2s ease-in-out 1s infinite;
+    }
+    @keyframes drop-in {
+      from { opacity: 0; transform: translateY(-60vh); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes swing {
+      0%   { transform: rotate(14deg); opacity: 1; }
+      50%  { transform: rotate(-14deg); opacity: 1; }
+      100% { transform: rotate(14deg); opacity: 1; }
+    }
+    .big-btn {
+      display: block;
+      margin: -2px auto 0;
+      padding: 0.55em 1.1em;
+      font-size: clamp(2.6rem, 9vw, 6rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #fff;
+      background: linear-gradient(135deg, #ff4f8b, #8c52ff);
+      border: 6px solid #fff;
+      border-radius: 999px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .big-btn:hover  { transform: scale(1.07); }
+    .big-btn:active { transform: scale(0.95); }
+
+    /* Panel that opens after the click */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
       align-items: center;
       justify-content: center;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #f6f7f9;
-      color: #1d1f23;
+      background: rgba(20, 10, 40, 0.55);
+      z-index: 5;
     }
-    main {
-      max-width: 560px;
+    .overlay.open { display: flex; }
+    .panel {
+      width: min(92vw, 520px);
       padding: 32px;
+      border-radius: 24px;
+      background: #fff;
+      color: #222;
       text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      animation: pop 0.35s cubic-bezier(.2, 1.4, .4, 1);
     }
-    h1 { font-size: 2.4rem; margin: 0 0 12px; }
-    p  { font-size: 1.1rem; line-height: 1.6; color: #4a4f57; }
-    footer { margin-top: 32px; font-size: 0.9rem; color: #8a8f98; }
+    @keyframes pop {
+      from { transform: scale(0.6); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    .panel h2 { margin-top: 0; font-size: 2rem; }
+    .panel p  { color: #555; line-height: 1.6; }
+    .close-btn {
+      margin-top: 12px;
+      padding: 10px 24px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 999px;
+      color: #fff;
+      background: #8c52ff;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <main>
-    PATYATYA
-  </main>
+  <div class="stage">
+    <div class="pendulum">
+      <div class="rope"></div>
+      <button class="big-btn" id="big-btn">Patyatya</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <h2>Welcome!</h2>
+      <p>The Patyatya journal is coming soon.<br>
+         Here you will sign up, write posts and read posts by others.</p>
+      <button class="close-btn" id="close-btn">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // Background bubbles
+    for (let i = 0; i < 18; i++) {
+      const b = document.createElement('div');
+      b.className = 'bubble';
+      const size = 20 + Math.random() * 90;
+      b.style.width = b.style.height = size + 'px';
+      b.style.left = Math.random() * 100 + 'vw';
+      b.style.animationDuration = 8 + Math.random() * 12 + 's';
+      b.style.animationDelay = -Math.random() * 20 + 's';
+      document.body.appendChild(b);
+    }
+
+    // Open / close the panel
+    const overlay = document.getElementById('overlay');
+    document.getElementById('big-btn').onclick = () => overlay.classList.add('open');
+    document.getElementById('close-btn').onclick = () => overlay.classList.remove('open');
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.remove('open'); };
+  </script>
 </body>
 </html>
