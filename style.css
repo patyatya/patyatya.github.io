@@ -312,7 +312,10 @@ img.avatar { object-fit: cover; background: #efe7d6; display: block; }
 .genre.bounty { background: #fff1c9; color: #8a5a00; font-weight: 600; }
 .bounty-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; padding: 12px 16px;
   background: #fff8e3; border: 1px solid #f0dca0; border-radius: 14px; }
-.bounty-box[hidden] { display: none; }
+.reward-line { margin: -6px 0 10px; margin-inline-start: 28px; }
+.reward-line p { margin: 4px 0 0; }
+.reward-line input.num { width: 80px; padding: 4px 8px; border: 1px solid #d9cfb8; border-radius: 8px; font: inherit; }
+[data-theme="dark"] .reward-line input.num { background: #15161a; border-color: #4a3d18; color: inherit; }
 .bounty-box p { flex-basis: 100%; margin: 4px 0 0; }
 .gift-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 12px 14px;
   background: var(--teal-soft); border-radius: 14px; }
