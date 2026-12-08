@@ -973,7 +973,14 @@ function burimeForm(rhymes, onDone, draftLines) {
   const last = inputs.map((x) => x.value);               // last accepted text (for the syllable limit)
   const lang = burimeLang(rhymes);
   const noMeter = lang === 'he';                         // Hebrew: no syllable strip and no limit, only word hints
-  const setLine = (i, v) => { inputs[i].value = v.replace(/\s+/g, ' ').replace(/^\s/, '').slice(0, 50); last[i] = inputs[i].value; meter(i); hints(i); };
+  // never cut a word in half at the 50-character limit: cut at the last space instead
+  const fit50 = (v) => {
+    if (v.length <= 50) return v;
+    if (v.trimEnd().length <= 50) return v.trimEnd();
+    const sp = v.lastIndexOf(' ', 50);
+    return sp > 0 ? v.slice(0, sp) : v.slice(0, 50);
+  };
+  const setLine = (i, v) => { inputs[i].value = fit50(v.replace(/\s+/g, ' ').replace(/^\s/, '')); last[i] = inputs[i].value; meter(i); hints(i); };
   const hints = async (i) => {
     const m = await hintModel(lang);
     hintBoxes.forEach((b, j) => { if (j !== i) b.replaceChildren(); });
@@ -986,8 +993,10 @@ function burimeForm(rhymes, onDone, draftLines) {
     // a capital letter at the start of the line and after . ! ? …
     const before = prefix ? v.slice(0, v.length - prefix.length) : v;
     const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);
-    const words = hint.words.map((w) => (cap ? w[0].toUpperCase() + w.slice(1) : w));
     const join = (w) => (prefix ? before : v.replace(/\s*$/, v.trim() ? ' ' : '')) + w + ' ';
+    // only words that fit whole into the 50 characters of the line
+    const words = hint.words.map((w) => (cap ? w[0].toUpperCase() + w.slice(1) : w))
+      .filter((w) => join(w).trimEnd().length <= 50);
     hintBoxes[i].replaceChildren(...words.map((w) => h('button', {
       type: 'button', class: 'hint',
       onmousedown: (ev) => ev.preventDefault(),   // keep the focus in the line
