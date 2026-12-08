@@ -135,6 +135,7 @@ html[data-wide="1"] .topbar, html[data-wide="1"] .layout, html[data-wide="1"] fo
 .ai-ghost.one-line > span { flex: 1; min-width: 0; white-space: pre; }
 .ai-ghost .g-typed { color: transparent; }
 .ai-ghost .g-tail { color: var(--muted); opacity: 0.7; }
+.ai-empty::placeholder { color: transparent; }
 /* in full width mode the publishing form stays a readable column in the middle */
 html[data-wide="1"] .form { margin-inline: auto; width: 100%; max-width: 760px; }
 html[data-wide="1"] h2:has(+ form.form) { max-width: 760px; margin-inline: auto; }

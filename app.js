@@ -1676,12 +1676,13 @@ function aiField(el) {
   return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !AI_SKIP.has(el.type)))
     && !el.readOnly && !el.disabled && !el.closest('.burime-form, [data-nohint]');
 }
-function aiHide() { aiGhost.hidden = true; aiTail = ''; }
+function aiHide() { aiGhost.hidden = true; aiTail = ''; if (aiEl) aiEl.classList.remove('ai-empty'); }
 async function aiUpdate(el) {
   aiEl = el;
   const v = el.value, area = el.tagName === 'TEXTAREA';
-  // only with the cursor at the very end of a non-empty field, and (one-line fields) when the text is not scrolled
-  if (document.activeElement !== el || el.selectionStart !== v.length || el.selectionEnd !== v.length || !v.trim()
+  // with the cursor at the very end (an empty field too: the hint shows as soon as the field gets the cursor),
+  // and (one-line fields) when the text is not scrolled
+  if (document.activeElement !== el || el.selectionStart !== v.length || el.selectionEnd !== v.length
       || (!area && el.scrollWidth > el.clientWidth)) { aiHide(); return; }
   const line = v.slice(v.lastIndexOf('\n') + 1);
   const m = await hintModel(textLang(v.slice(-300)), 1);
@@ -1693,7 +1694,7 @@ async function aiUpdate(el) {
   const before = prefix ? line.slice(0, line.length - prefix.length) : line;
   const cap = /^\s*$/.test(before) || /[.!?…]\s*$/.test(before);    // a capital letter at a line or sentence start
   const word = cap && !prefix ? w[0].toUpperCase() + w.slice(1) : w;
-  aiTail = prefix ? word.slice(prefix.length) : (/\s$/.test(v) ? '' : ' ') + word;
+  aiTail = prefix ? word.slice(prefix.length) : (v === '' || /\s$/.test(v) ? '' : ' ') + word;
   if (el.maxLength > 0 && v.length + aiTail.length + 1 > el.maxLength) { aiHide(); return; }
   // the ghost lies exactly over the field: same font and padding; the typed text is invisible, only the tail shows
   const cs = getComputedStyle(el), r = el.getBoundingClientRect(), g = aiGhost.style;
@@ -1706,6 +1707,7 @@ async function aiUpdate(el) {
   aiGhost.replaceChildren(inner);
   aiGhost.hidden = false;
   aiGhost.scrollTop = el.scrollTop;
+  el.classList.toggle('ai-empty', v === '');   // the grey example text steps aside for the hint
 }
 document.addEventListener('focusin', (e) => { if (aiField(e.target)) aiUpdate(e.target); });
 document.addEventListener('focusout', (e) => { if (e.target === aiEl) aiHide(); });
