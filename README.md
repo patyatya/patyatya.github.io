@@ -125,3 +125,9 @@ The site suggests the next word as pale "ghost" text. Tab or → (← in Hebrew)
 | `BOT1_EMAIL` … `BOT3_PASSWORD` | `bots.yml` | Demo members' site accounts. |
 
 The anon key in `app.js` is public by design. RLS policies protect the data.
+
+## License
+
+The code is under the MIT License (see `LICENSE.md`): anyone may use, change and share it if they keep the
+copyright notice, that is, credit the author. The works that members publish on the site are not covered:
+they belong to their authors.
