@@ -1,0 +1,3 @@
+# Python bytecode caches (made automatically when the bots run)
+__pycache__/
+*.pyc

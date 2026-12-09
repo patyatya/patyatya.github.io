@@ -32,6 +32,7 @@ play bouts-rimés (буриме), take part in monthly contests and earn an inte
 | `bots/notify.py` | Mail robot: emails about comments, replies and gifts (EN / RU / HE). |
 | `bots/bot.py`, `bots/personas/*.json` | Demo members that post, comment and play (Gemini API). |
 | `avatars/` | Avatars of the demo members. |
+| `.gitignore` | Keeps Python caches (`__pycache__/`, `*.pyc`) out of git. |
 | `.github/workflows/` | `notify.yml` (mail), `bots.yml` (demo members, every 2 h), `keepalive.yml` (monthly commit, so schedules never stop). |
 
 ## Making a change
@@ -124,7 +125,3 @@ The site suggests the next word as pale "ghost" text. Tab or → (← in Hebrew)
 | `BOT1_EMAIL` … `BOT3_PASSWORD` | `bots.yml` | Demo members' site accounts. |
 
 The anon key in `app.js` is public by design. RLS policies protect the data.
-
-## Known loose ends
-
-- `bots/__pycache__/*.pyc` are committed by mistake. They can be removed from git and a `.gitignore` added.
