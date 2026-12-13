@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f1e7">
   <title>Patyatya</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
   <script>
     // Night mode: set the theme before the page is drawn, so there is no white flash.
     // Saved choice first; otherwise follow the system setting.
@@ -60,6 +61,7 @@
       function paint() {
         var dark = document.documentElement.dataset.theme === 'dark';
         btn.innerHTML = dark ? MOON : SUN;
+        document.querySelector('meta[name=theme-color]').content = dark ? '#111215' : '#f6f1e7';
         var lang = localStorage.getItem('lang');
         var titles = { ru: ['Дневной режим', 'Ночной режим'], he: ['מצב יום', 'מצב לילה'] }[lang] || ['Day mode', 'Night mode'];
         btn.title = dark ? titles[0] : titles[1];
