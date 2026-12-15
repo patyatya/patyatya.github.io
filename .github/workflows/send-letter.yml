@@ -19,4 +19,8 @@ jobs:
           LETTER_SUBJECT: ${{ secrets.LETTER_SUBJECT }}
           LETTER_HTML: ${{ secrets.LETTER_HTML }}
           LETTER_TEXT: ${{ secrets.LETTER_TEXT }}
+          LETTER_IMG_1: ${{ secrets.LETTER_IMG_1 }}
+          LETTER_IMG_2: ${{ secrets.LETTER_IMG_2 }}
+          LETTER_IMG_3: ${{ secrets.LETTER_IMG_3 }}
+          LETTER_IMG_4: ${{ secrets.LETTER_IMG_4 }}
         run: python3 bots/send_letter.py
